@@ -1,14 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="280" viewBox="0 0 1080 280" role="img" aria-labelledby="title">
-<title id="title">PaperPilot · Read the paper in Chinese.</title>
-<rect width="1080" height="280" rx="18" fill="#f0f3ea"/>
-<g font-family="system-ui,'PingFang SC','Microsoft YaHei',sans-serif" fill="#253e36">
-<text x="42" y="78" font-family="Georgia,serif" font-size="56">PaperPilot</text>
-<text x="44" y="139" font-size="30" font-weight="600">Read the paper in Chinese.</text>
-<text x="45" y="179" font-size="19" fill="#475f53">Follow the evidence. Connect it to your research.</text>
-<text x="45" y="240" font-size="15" fill="#52685a">Codex  ·  DeepSeek     /     macOS  ·  Windows</text>
-<rect x="679" y="34" width="362" height="210" rx="10" fill="#fffefa" stroke="#d3dacc"/>
-<rect x="704" y="64" width="72" height="29" rx="5" fill="#eee3f4"/><text x="740" y="84" text-anchor="middle" font-size="14" font-weight="600">Claim</text><text x="788" y="84" font-size="15">Planning can adapt</text>
-<rect x="704" y="107" width="72" height="29" rx="5" fill="#dcecf9"/><text x="740" y="127" text-anchor="middle" font-size="14" font-weight="600">Method</text><text x="788" y="127" font-size="15">Compare observations</text>
-<rect x="704" y="150" width="72" height="29" rx="5" fill="#deeddf"/><text x="740" y="170" text-anchor="middle" font-size="14" font-weight="600">Evidence</text><text x="788" y="170" font-size="15">Fewer planning steps</text>
-<rect x="704" y="193" width="72" height="29" rx="5" fill="#ffe6bd"/><text x="740" y="213" text-anchor="middle" font-size="14" font-weight="600">Limit</text><text x="788" y="213" font-size="15">Fast motion breaks reuse</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="250" viewBox="0 0 1120 250" role="img" aria-labelledby="title">
+<title id="title">PaperPilot · A personal workspace for reading papers in Chinese.</title>
+<defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#8aaea0" opacity=".28"/></pattern></defs>
+<rect width="1120" height="250" rx="15" fill="#173d34"/>
+<path d="M641 0h479v250H641z" fill="url(#dots)"/>
+<g font-family="system-ui,'PingFang SC','Microsoft YaHei',sans-serif" fill="#f4f3e9">
+<text x="52" y="108" font-family="Georgia,'Times New Roman',serif" font-size="86" letter-spacing="-4">PaperPilot</text>
+<text x="55" y="164" font-size="23" font-weight="500">A personal workspace for reading papers in Chinese.</text>
+<text x="56" y="213" font-size="16" fill="#bbd3c8">macOS · Windows　 /　 Codex · DeepSeek</text>
+</g>
+<g fill="none" stroke="#97c2ae" stroke-width="2">
+<path d="M819 128 C879 128 871 82 922 82 S986 124 1048 91 M922 82 Q962 98 961 162 T1042 194 M961 162 Q928 169 908 204"/>
+</g>
+<g stroke="#173d34" stroke-width="3"><circle cx="922" cy="82" r="11" fill="#edce8e"/><circle cx="1048" cy="91" r="7" fill="#b0ccc0"/><circle cx="961" cy="162" r="13" fill="#d8c3e7"/><circle cx="1042" cy="194" r="6" fill="#afd6d8"/><circle cx="908" cy="204" r="6" fill="#b0ccc0"/></g>
+<g transform="rotate(-6 771 126)">
+<rect x="701" y="41" width="144" height="178" rx="6" fill="#709083"/>
+<rect x="690" y="32" width="144" height="178" rx="6" fill="#fcfaf1"/>
+<path d="M710 62h67 M710 70h42" fill="none" stroke="#355b4f" stroke-width="4"/>
+<rect x="710" y="87" width="85" height="11" rx="2" fill="#e4d3ee"/><rect x="710" y="111" width="56" height="11" rx="2" fill="#cde4f5"/>
+<rect x="710" y="135" width="95" height="11" rx="2" fill="#cde3ce"/><rect x="710" y="159" width="67" height="11" rx="2" fill="#f6dca6"/>
+<path d="M710 93h76m-76 24h48m-48 24h88m-88 24h61M710 185h43" fill="none" stroke="#71867a" stroke-width="2"/>
 </g></svg>

@@ -110,8 +110,11 @@ const {chromium}=require('playwright');
   await marksToggle.click();
   if(await bg()===color||await prose.textContent()!==originalText)throw Error('Plain view changed content or retained ink');
   await page.locator('[data-reader-tab="report"]').click();
-  if(await marksToggle.getAttribute('aria-pressed')!=='false')throw Error('Report should share annotation preference');
+  if(await marksToggle.count())throw Error('Report should not offer an annotation toggle');
+  const reportMark=page.locator('#reader-content-report mark.mark-method').first();
+  if(!await reportMark.isVisible()||await reportMark.evaluate(m=>getComputedStyle(m).backgroundColor)==='rgba(0, 0, 0, 0)')throw Error('Translation preference hid a report annotation');
   await page.locator('[data-reader-tab="translation"]').click();
+  if(await marksToggle.getAttribute('aria-pressed')!=='false')throw Error('Translation preference lost on tab switch');
   await marksToggle.click();
   if(await bg()!==color||await prose.textContent()!==originalText)throw Error('Annotations did not return');
   console.log('TRANSLATION_ANNOTATION_TOGGLE_OK');
@@ -383,6 +386,7 @@ def main():
                     paper = papers[0]
                     assert paper['page_count'] == 2
                     paper.update(paper_type='research', report={**report(paper), 'mode':'detailed', 'figures':paper['figures']})
+                    paper['report']['sections'][1]['annotations']=[{'quote':'Sample paragraph.', 'kind':'method', 'focus':False}]
                     paper['reading_focus']='1.已有问题\n2.第二个问题'
                     paper['original_title']='π_{0.5}: Synthetic Title'
                     paper['abstract_record']={'original':r'Synthetic $\pi_{0}$ abstract.', 'translation':'用于验证共享摘要仅显示一次。pi_{0}'}
