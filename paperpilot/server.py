@@ -460,9 +460,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.response(documents.remove_figure(body['id'], body.get('figure_id'), body.get('expected')))
             if path == '/api/captions':
                 return self.response(service.translate_captions(body['id']))
-            if path == '/api/translation-marks':
+            if path in ('/api/translation-marks', '/api/report-marks'):
                 from . import translation_marks
-                return self.response(translation_marks.start(body['id'], body.get('version', '')))
+                return self.response(translation_marks.start(body['id'], body.get('version', ''),
+                                                             'report' if path == '/api/report-marks' else 'translation'))
             if path == '/api/analyze':
                 return self.response(service.analyze(body['id'], body.get('mode', 'overview'), body.get('figure_scope', 'all'), body.get('reading_outline')))
             if path == '/api/analysis-cancel':

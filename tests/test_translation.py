@@ -133,8 +133,11 @@ class Translation(unittest.TestCase):
                     if broken:return '{invalid JSON'
                     if 'overview' in schema['properties']:
                         return json.dumps({'overview':'全文结构','terminology':'术语表','constraints':'不增补'})
+                    if 'annotations' in schema['properties']:
+                        self.assertIn('motivation', schema['properties']['annotations']['items']['properties']['kind']['enum'])
                     value=({'caption':'Figure 1. 图注译文'} if 'caption' in schema['properties'] else
-                           {'translation':'忠实译文 $x_i$','omitted':'图内文字','warning':'','annotations':[
+                           {'translation':'固定频率会造成重复计算。\n\n忠实译文 $x_i$','omitted':'图内文字','warning':'','annotations':[
+                               {'quote':'固定频率会造成重复计算','kind':'motivation','focus':False},
                                {'quote':'忠实译文','kind':'method','focus':True},
                                {'quote':'无依据的文字','kind':'claim','focus':False}]})
                     return json.dumps(value,ensure_ascii=False)
@@ -159,8 +162,9 @@ class Translation(unittest.TestCase):
                     job=self.wait_job(service.analyze(paper['id'],'translation'))
                     self.assertEqual(job['status'],'completed',job.get('error'))
                     previous=store.get('paper',paper['id'])['translation']
-                    self.assertEqual(previous['sections'][0]['translation'],'忠实译文 $x_i$')
-                    self.assertEqual(previous['annotations']['sections'], [[{'quote':'忠实译文','kind':'method','focus':False}]])
+                    self.assertEqual(previous['sections'][0]['translation'],'固定频率会造成重复计算。\n\n忠实译文 $x_i$')
+                    self.assertEqual(previous['annotations']['sections'], [[{'quote':'固定频率会造成重复计算','kind':'motivation','focus':False},
+                                                                          {'quote':'忠实译文','kind':'method','focus':False}]])
                     self.assertEqual(previous['figures'][0]['caption_zh'],'Figure 1. 图注译文')
                     if provider == 'codex':
                         self.assertIn({'caption'},stages)

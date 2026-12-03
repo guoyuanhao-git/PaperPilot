@@ -30,7 +30,7 @@
   if(current.trim())result.push(current.trim());return result;
  }
  function highlights(s){return (s.highlights||[]).filter(h=>typeof h==='string'&&s.paragraphs.some(p=>p.includes(h))).slice(0,3)}
- const markLabels={claim:'主张',method:'方法',evidence:'证据',limit:'边界'};
+ const markLabels={motivation:'动机',claim:'主张',method:'方法',evidence:'证据',limit:'边界'};
  function marked(text,terms){
   let at=0,out='';while(at<text.length){
    let found=null;
@@ -129,7 +129,8 @@
    return '<p>'+html+'</p>';
   }).join('');
   if(s.key==='abstract')return `<div class="abstract-box">${s.paragraphs.map(p=>`<p>${metadataInline(references(p),formula)}</p>`).join('')}</div>`;
-  const terms=s.annotations?.length?s.annotations.map(m=>({...m,quote:references(m.quote)})):highlights(s).map(references);
+  const typed=(s.annotations||[]).map(m=>({...m,quote:references(m.quote)}));
+  const terms=[...typed,...highlights(s).map(references).filter(h=>!typed.some(m=>m.quote.includes(h)||h.includes(m.quote)))];
   // Keep math-bearing paragraphs intact so punctuation/newlines inside LaTeX
   // cannot split a delimiter pair before rendering.
   return s.paragraphs.flatMap(p=>/\$|\\[([]/.test(p)?[references(p)]:chunks(references(p))).map(p=>`<p>${inline(p,formula,terms)}</p>`).join('');

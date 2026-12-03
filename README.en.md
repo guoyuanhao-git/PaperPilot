@@ -1,56 +1,87 @@
 <p align="center">
-  <img src="docs/assets/readme/banner.en.svg" alt="PaperPilot · A personal workspace for reading papers in Chinese" width="100%">
+  <img src="docs/assets/readme/banner.en.svg" alt="PaperPilot · A local research workspace for finding, reading, and connecting papers" width="100%">
 </p>
 
-<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong>　|　<a href="#quick-start">Get started</a> · <a href="docs/GETTING_STARTED.md">Setup guide (Chinese)</a> · <a href="#contributing">Contributing</a></p>
 
-<p align="center"><a href="#quick-start"><strong>Get started</strong></a> · <a href="#reader">Reader</a> · <a href="#daily-slides">Daily papers &amp; slides</a> · <a href="#graph">Research graph</a> · <a href="#calendar">Conference deadlines</a></p>
-
-PaperPilot is a local research workspace built for Chinese readers. Import an English paper, read it in Chinese with the original figures, and ask questions alongside the text. When you revisit a topic months later, your notes and reading history help you trace connections between papers.
+**PaperPilot is a local research workspace for Chinese readers.** Start with a question, discuss what to read, examine figures alongside the paper, and keep the connections you uncover in a personal knowledge graph. Search, reading, and graphs work across research fields. For embodied AI, PaperPilot also brings together daily paper briefings, ready-made slide decks, and conference deadlines.
 
 <a id="highlights"></a>
+## What are you working on?
+
+| I want to… | Start here |
+| --- | --- |
+| Find papers on a question I can’t yet put into keywords | [Search and AI recommendations](#search) · Title lookup, source filters, multi-turn discovery, and learning paths |
+| Catch up on embodied AI | [Daily papers](#daily-slides) · Curated picks, slide decks, popularity charts, and the full Hugging Face list |
+| Understand a paper or question an experiment | [Chinese translation and reports](#reader) · [Chat alongside a paper](#chat) · Original figures, five annotation types, and PDF export |
+| Recall how earlier work relates to my current project | [Personal knowledge graph](#graph) · A long-term field graph, separate research threads, and evidence for individual connections |
+| Organize papers, questions, and PDFs over time | [Library and research profile](#workspace) · Reading progress, notes, project timelines, and storage management |
+| Find out where I can still submit | [Conference deadlines](#calendar) · First-submission cutoffs, followed series, time zones, and official sources |
+
 <a id="preview"></a>
-<a id="reader"></a>
-## Read the paper in Chinese and check what the experiments support
+<a id="graph"></a>
+## A knowledge graph that remembers why you connected two papers
 
-Open the **translation** to follow the authors’ argument in order, with equations, original figures and tables, and Chinese captions. Switch to the **reading report** for a quick overview, a close reading, or a mathematical walkthrough. You can also change the order of the explanation to match the question that brought you to the paper.
+Two papers may both discuss *feedback*. One might use vision to detect a moving target, while the other uses touch to detect a failed grasp. Select the connection to see the mechanism, the difference in experimental conditions, and how either approach might inform your project. Open the evidence to check what each paper supports and where the proposed connection is an analogy or a hypothesis.
 
-[![The Chinese translation distinguishes a controller’s method, evidence from static scenes, and its limitation when the target moves.](docs/assets/readme/annotations.png)](docs/assets/readme/annotations.png)
+[![A focused graph with related papers on the left and the reason, research use, and evidence for a connection on the right.](docs/assets/readme/knowledge.png)](docs/assets/readme/knowledge.png)
 
-Both views come with annotations generated alongside the text. Reports always show the passages the AI marks as **claims, methods, evidence, and limitations**. A ★ singles out passages relevant to your research thread or a question you saved for this paper. In the translation, switch the marks off to form your own judgment, then back on to compare.
+The **field graph** organizes liked and favorite papers around your long-term interests. Its overview prioritizes favorites and key connections. Each **research thread** reuses that structure and adds relevant papers you have marked as read. Browsing a slide deck or saving a paper for later leaves it in your queue. You can follow a broad field without crowding your graph.
+
+Explore in 2D or 3D, search for a paper, or focus on its neighbors. Update incrementally after adding a paper or revising a note, or enable weekly updates.
+
+<a id="search"></a>
+## Search with a title, a set of filters, or an unfinished idea
+
+- **Have a paper in mind?** Search by title, abbreviation, or a few words you remember. Inspect the matches or continue in Google Scholar.
+- **Know the search criteria?** Select arXiv, Hugging Face, or papers.cool and combine keywords with a date range. Results include source status.
+- **Still refining the question?** Start with “How do robots recover from failed grasps?” Then narrow the search to tactile feedback and experiments with moving targets. Discuss candidates over several turns, turn the shortlist into recommendations, and see which titles were verified. When starting a new topic, generate and save a learning path based on what you already know.
 
 <details>
-<summary><strong>See a reading session: does saving computation make the robot more reliable?</strong></summary>
+<summary><strong>See a multi-turn paper search</strong></summary>
 
-[![A reading report and a follow-up conversation about what a static-target experiment can establish.](docs/assets/readme/reading.png)](docs/assets/readme/reading.png)
-
-Drag the divider to make room for either the report or the conversation. Double-click a figure for a closer look, or correct a crop or caption where you spotted the problem. Export the report as a PDF with its equations, figures, and annotations.
+[![A conversation narrows a paper search from grasp recovery to tactile feedback and moving targets.](docs/assets/readme/search.png)](docs/assets/readme/search.png)
 
 </details>
 
 <a id="daily-slides"></a>
-## Preview the slide deck before committing to a paper
+## Preview a slide deck before committing to a paper
 
-If you follow embodied AI, the daily Hugging Face list can take a while to sift through. In **Embodied AI Daily Papers**, expand a one-sentence summary and click the title to open the prepared slide deck as a PDF. Add promising work to your reading queue. Previewing the slides requires neither the original paper PDF nor a call to your own model.
+In Embodied AI Daily Papers, expand a one-sentence summary and click the title to open a prepared slide deck in PDF format. Previewing it requires neither the original paper PDF nor a call to your own model. Queue promising work, skip a paper for the day, or restore a skipped item.
 
-[![The daily feed shows a one-sentence summary, a reading-queue action, and a tab for popular papers.](docs/assets/readme/discovery.png)](docs/assets/readme/discovery.png)
+[![The daily feed with a one-sentence summary, a reading-queue action, and a tab for popular papers.](docs/assets/readme/discovery.png)](docs/assets/readme/discovery.png)
 
-Catching up after a week away? The 7- and 30-day charts show up to 12 eligible papers, ranked by cumulative Hugging Face likes. For other research areas, open the full HF list and filter it with your research interests and threads. The feed and slides come from the independently maintained Embodied AI Daily Papers project. [Browse the daily papers](https://ipplab.github.io/embodied-ai-daily-papers/) · [Source repository](https://github.com/iPPLab/embodied-ai-daily-papers)
+The 7- and 30-day charts show up to 12 eligible papers ranked by cumulative Hugging Face likes. Open the full HF list to explore other fields and filter by your interests and research threads. The independent Embodied AI Daily Papers project provides the feed and slide decks. [Browse the daily papers](https://ipplab.github.io/embodied-ai-daily-papers/) · [Source repository](https://github.com/iPPLab/embodied-ai-daily-papers)
 
-<a id="graph"></a>
-## Remember why two papers belonged together
+<a id="reader"></a>
+## Read in Chinese with the original figures and equations
 
-Two robotics papers may both mention *feedback*. Do they use the same signal to correct an action? Could either approach work in your experiment? Select a connection to inspect the mechanism, the evidence on each side, and a possible research use. Open either paper to check the interpretation.
+The **translation** follows the authors’ argument in order and retains figures and tables with Chinese captions. The **reading report** offers an overview, a close reading, or a mathematical walkthrough. Research papers and surveys have distinct structures. Adjust the narrative sequence or supply a style example for mathematical explanations. Both documents are saved independently and share the same reader.
 
-[![A focused graph of action reuse, with related papers on the left and the basis for a connection on the right.](docs/assets/readme/knowledge.png)](docs/assets/readme/knowledge.png)
+[![Five labeled highlights in a Chinese translation, from the problem motivating action reuse to the conditions where it breaks down.](docs/assets/readme/annotations.png)](docs/assets/readme/annotations.png)
 
-| What you do with a paper | Where it belongs |
+**Motivation** (yellow) identifies the problem that made the work worth doing. **Claim** (purple), **method** (blue), **evidence** (green), and **limitation** (coral) distinguish what the authors propose, how it works, what the experiments support, and where the result applies. A ★ flags relevance to your thread or saved question. Reports always show their annotations. Translations let you hide them. Select **补全 AI 标注** on an older report or translation to annotate the saved text.
+
+<a id="chat"></a>
+### Ask follow-up questions alongside the paper
+
+“Does saving computation make the robot more reliable?” Keep the passage in view and ask a second question: “What control experiment would test that?” The resizable chat pane supports tables and LaTeX. Stop a message sent too soon, edit it, and try again.
+
+[![A report and a follow-up conversation distinguish computational savings from success after a disturbance.](docs/assets/readme/reading.png)](docs/assets/readme/reading.png)
+
+Double-click a figure to inspect it, correct a crop or caption, or add a missing figure. Export the report with equations, figures, and annotations as a PDF. Open different papers in separate tabs while up to three generation jobs run concurrently. Further jobs queue, and a running generation can be stopped.
+
+<a id="workspace"></a>
+## A library and profile that carry over to the next project
+
+| Workspace | What it keeps |
 | --- | --- |
-| Browse the slides or save it for later | It stays outside the graph. |
-| Mark it as read | It can enter the graph for a research thread it bears on. |
-| ♥ Like a useful method or ★ favorite a lasting reference | Both enter your long-term field graph. The overview prioritizes favorites and key connections. Expand it to see liked work too. |
+| **Paper library** | Import PDFs, arXiv links, queued papers, or work you read earlier. Reading status tracks progress. Likes and favorites record preference. Each paper has space for your own notes. |
+| **Research profile** | Record interests, projects, and up to three research threads with start and end months. Recommendations and reports use that context. For an AI-recommended paper, choose core or supplementary reading and check off questions as you resolve them. |
+| **Storage** | Release PDFs individually or in batches while retaining reports and their images. Reports can be deleted separately. Restore a paper from an available source or supply your own PDF. Regenerable high-resolution images load on demand and share a 512 MiB cache per user. |
 
-You can choose either preference while reading. Each research thread inherits connections from the field graph and adds relevant papers you have read. Changing projects preserves the relationships you have already built.
+Papers, notes, graphs, and settings are stored separately for each local user. Optional persistent assistant memory starts off. Switching between Codex and DeepSeek preserves saved work and uses the same reading and graph rules.
+
 
 <a id="calendar"></a>
 ## Find the next conference you can still submit to
@@ -103,7 +134,7 @@ For subsequent launches, double-click `启动 PaperPilot.cmd` in the project fol
 
 Open the [local workspace](http://127.0.0.1:8765/) and create a local user. In **模型设置** (model settings), connect your signed-in Codex CLI or your own DeepSeek API key. Upload a paper with selectable text, or paste an arXiv link to start reading. [Setup and troubleshooting (Chinese)](docs/GETTING_STARTED.md) · [Windows verification](docs/WINDOWS_VALIDATION.md)
 
-**Storage and privacy.** Your papers, reports, notes, and graphs are saved per user on your computer. Generation and chat send the material needed for the task to your chosen model service. Reclaim disk space by releasing the original PDF while retaining the report and its figures. You can later upload the PDF again or restore it from an available source.
+The interface is in Chinese. PaperPilot stores your library locally. Generation and chat send task material to the model service you select.
 
 <a id="contributing"></a>
 ## Make it your own

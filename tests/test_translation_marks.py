@@ -34,6 +34,37 @@ class TranslationMarks(unittest.TestCase):
             self.assertEqual(self.wait_job(marks.start(p['id'], 'v1'))['status'], 'failed')
         self.assertEqual(store.get('paper', p['id'])['translation']['annotations'], saved)
 
+    def test_upgrade_saved_translation_and_report_without_regeneration(self):
+        motivation = '静止场景也在重复计算相同动作。'
+        evidence = {'quote': '静止场景节省了计算。', 'kind': 'evidence', 'focus': False}
+        paragraphs = [motivation, evidence['quote']]
+        translation = {'version': 2, 'sections': [[evidence]]}
+        block = {'paragraphs': paragraphs, 'annotations': [evidence], 'figures': ['F1']}
+        paper = {'id': 'd'*20, 'pdf_released': True,
+                 'translation': {'generated_at': 't', 'annotations': translation,
+                                 'sections': [{'translation': '\n'.join(paragraphs)}]},
+                 'report': {'generated_at': 'r', 'sections': [{'key': 'method', 'blocks': [block]}]}}
+        store.save('paper', paper)
+
+        def select(config, system, messages, **kwargs):
+            fields = kwargs['schema']['properties']['selected']['items']['properties']
+            self.assertEqual(fields['kind']['enum'], ['motivation'])
+            return {'value': {'selected': [{'id': 1, 'kind': 'motivation', 'focus': False}]},
+                    'usage': {}, 'provider': 'fixture', 'model': 'fixture'}
+
+        expected = [evidence, {'quote': motivation, 'kind': 'motivation', 'focus': False}]
+        with patch('paperpilot.providers.generate', side_effect=select) as model:
+            for target, version in [('report', 'r'), ('translation', 't')]:
+                result = self.wait_job(marks.start(paper['id'], version, target))
+                self.assertEqual(result['status'], 'completed', result)
+                marks.start(paper['id'], version, target)
+            self.assertEqual(model.call_count, 2)
+        updated = store.get('paper', paper['id'])
+        self.assertEqual(updated['report']['sections'][0]['blocks'][0], {**block, 'annotations': expected})
+        self.assertEqual(updated['translation']['annotations']['sections'], [expected])
+        self.assertEqual(updated['translation']['sections'], paper['translation']['sections'])
+        self.assertEqual(updated['report']['annotation_version'], marks.reading_marks.VERSION)
+
     def test_changed_translation_does_not_receive_pending_marks(self):
         p = {'id': 'b'*20, 'translation': {'generated_at': 'v1', 'sections': [{'translation': '只在高噪声条件下观察到提升。'}]}}
         store.save('paper', p)

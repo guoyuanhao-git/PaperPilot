@@ -79,7 +79,7 @@ STORAGE_BROWSER = r"""
 const {chromium}=require('playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.PAPERPILOT_CHROME?{executablePath:process.env.PAPERPILOT_CHROME}:{})});
- const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:process.env.TEST_ANNOTATION_SCREENSHOT?3:1});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>r.request().url().startsWith(process.env.TEST_URL)?r.continue():r.abort());
  try{
@@ -96,6 +96,9 @@ const {chromium}=require('playwright');
   const marksToggle=page.getByRole('button',{name:'AI 标注',exact:true});
   const prose=page.locator('[data-translation-prose]').first();
   const originalText=await prose.textContent();
+  if(await page.locator('[data-backfill-marks="translation"]').count())throw Error('Latest translation offered an unnecessary backfill');
+  const motivationMark=prose.locator('.mark-motivation');
+  if(await motivationMark.getAttribute('data-label')!=='动机')throw Error('Missing motivation label');
   const claimMark=prose.locator('.mark-claim').first();
   if(await marksToggle.getAttribute('aria-pressed')!=='true'||!await claimMark.isVisible())throw Error('Precomputed annotations missing');
   const bg=()=>claimMark.evaluate(m=>getComputedStyle(m).backgroundColor);
@@ -110,6 +113,10 @@ const {chromium}=require('playwright');
   await marksToggle.click();
   if(await bg()===color||await prose.textContent()!==originalText)throw Error('Plain view changed content or retained ink');
   await page.locator('[data-reader-tab="report"]').click();
+  const upgrade=page.locator('[data-backfill-marks="report"]');
+  await upgrade.click();
+  await upgrade.waitFor({state:'detached'});
+  if(!await page.locator('#reader-content-report mark.mark-motivation').isVisible())throw Error('Legacy report did not show its new motivation');
   if(await marksToggle.count())throw Error('Report should not offer an annotation toggle');
   const reportMark=page.locator('#reader-content-report mark.mark-method').first();
   if(!await reportMark.isVisible()||await reportMark.evaluate(m=>getComputedStyle(m).backgroundColor)==='rgba(0, 0, 0, 0)')throw Error('Translation preference hid a report annotation');
@@ -386,18 +393,20 @@ def main():
                     paper = papers[0]
                     assert paper['page_count'] == 2
                     paper.update(paper_type='research', report={**report(paper), 'mode':'detailed', 'figures':paper['figures']})
+                    paper['report']['sections'][0]['paragraphs']=['静止场景也在重复计算相同动作。']
                     paper['report']['sections'][1]['annotations']=[{'quote':'Sample paragraph.', 'kind':'method', 'focus':False}]
                     paper['reading_focus']='1.已有问题\n2.第二个问题'
                     paper['original_title']='π_{0.5}: Synthetic Title'
                     paper['abstract_record']={'original':r'Synthetic $\pi_{0}$ abstract.', 'translation':'用于验证共享摘要仅显示一次。pi_{0}'}
                     paper['translation']={'generated_at':'2026-11-21T00:00:00+00:00',
                         'extraction_note':'合成译文，仅用于验证界面。',
-                        'annotations':{'version':2,'sections':[
-                            [{'quote':'规划频率可以随场景变化调整','kind':'claim','focus':False},
+                        'annotations':{'version':3,'sections':[
+                            [{'quote':'场景静止时仍反复计算相同动作','kind':'motivation','focus':False},
+                             {'quote':'规划频率可以随场景变化调整','kind':'claim','focus':False},
                              {'quote':'比较相邻两帧的观测差异','kind':'method','focus':False}],
                             [{'quote':'重复规划的次数减少','kind':'evidence','focus':False},
                              {'quote':'物体突然移动时，沿用旧动作可能错过纠正时机','kind':'limit','focus':True}]]},
-                        'sections':[{'page':1,'translation':'## 动作复用与反馈控制\n机器人通常按固定频率重新规划。本文提出，规划频率可以随场景变化调整。\n\n控制器比较相邻两帧的观测差异，再决定继续执行当前动作，还是重新计算。'},
+                        'sections':[{'page':1,'translation':'## 动作复用与反馈控制\n机器人通常按固定频率重新规划，场景静止时仍反复计算相同动作。\n\n本文提出，规划频率可以随场景变化调整。\n\n控制器比较相邻两帧的观测差异，再决定继续执行当前动作，还是重新计算。'},
                             {'page':2,'translation':'在静态场景的对照实验中，重复规划的次数减少，任务完成率保持稳定。\n\n物体突然移动时，沿用旧动作可能错过纠正时机。这个条件决定了何时需要重新观测。','figures':[f['id'] for f in paper['figures']]}],
                         'figures':[{**f,'caption_zh':'Figure 1. 合成测试图注'} for f in paper['figures']]}
                     store.save('paper', paper)
@@ -406,9 +415,14 @@ def main():
                     path=documents.directory(paper['id'])/'exports'/info['filename']
                     assert len(PdfReader(path).pages)>0
                     print('REAL_PDF_EXPORT_OK',flush=True)
-                with patch.object(providers, 'generate', side_effect=AssertionError('Unexpected annotation call')) as marks_model:
+                def upgrade_motivation(config, system, messages, **kwargs):
+                    assert '本次只补充' in system
+                    assert '1. 静止场景也在重复计算相同动作。' in messages[0]['content']
+                    return {'value': {'selected': [{'id': 1, 'kind': 'motivation', 'focus': False}]},
+                            'usage': {}, 'provider': 'fixture', 'model': 'fixture'}
+                with patch.object(providers, 'generate', side_effect=upgrade_motivation) as marks_model:
                     result = subprocess.run(['node', '-e', STORAGE_BROWSER], cwd=ROOT, env={**os.environ, 'TEST_URL':f'http://127.0.0.1:{server.server_port}', 'TEST_STORAGE_SCREENSHOT':os.environ.get('TEST_STORAGE_SCREENSHOT', str(Path(tmp)/'storage-preview.png'))}, capture_output=True, text=True, timeout=100)
-                    assert marks_model.call_count == 0, 'Display toggles must never call a model'
+                    assert marks_model.call_count == 1, 'Only the explicit legacy upgrade may call a model'
 
                 print(result.stdout, flush=True)
                 if result.returncode:

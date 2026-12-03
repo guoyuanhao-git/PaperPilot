@@ -309,29 +309,36 @@ function translatedProse(section,quotes){
  return ChatView.render(ReportView.translationText(section.translation),formula,
   quotes?.length?text=>ReportView.marked(text,quotes):undefined);
 }
-async function backfillTranslationMarks(){
- const p=selected,version=p.translation.generated_at||'';
- if(backfillPending.has(p.id))return;
- backfillPending.add(p.id);
- const button=$('#backfill-marks');button.disabled=true;button.textContent='正在补标…';
+const readingMarkVersion=3;
+function backfillButton(p,target){
+ const version=target==='report'?p.report.annotation_version:p.translation.annotations?.version;
+ if(version>=readingMarkVersion)return '';
+ const pending=backfillPending.has([state.accounts.active,p.id,target].join('/'));
+ return `<button type="button" class="textbtn small" data-backfill-marks="${target}" title="使用当前模型为已保存的正文补标" ${pending?'disabled':''}>${pending?'正在补标…':'补全 AI 标注'}</button>`;
+}
+async function backfillReadingMarks(button){
+ const p=selected,target=button.dataset.backfillMarks,version=p[target].generated_at||'';
+ const account=state.accounts.active,key=[account,p.id,target].join('/');
+ if(backfillPending.has(key))return;
+ backfillPending.add(key);
+ button.disabled=true;button.textContent='正在补标…';
  try{
-  let job=await request('/api/translation-marks',{id:p.id,version});
-  let annotations=job.annotations;
-  if(!annotations){
-   while(['queued','running'].includes(job.status)){
-    await new Promise(resolve=>setTimeout(resolve,1000));
-    job=await request('/api/job/'+job.id);
-   }
-   if(job.status!=='completed')throw Error(job.error||'补标未完成');
-   const fresh=await request('/api/papers/'+p.id);
-   if((fresh.translation?.generated_at||'')!==version)throw Error('译文已更新，请刷新后查看');
-   annotations=fresh.translation?.annotations;
+  let job=await request('/api/'+target+'-marks',{id:p.id,version});
+  while(['queued','running'].includes(job.status)){
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   if(state.accounts.active!==account)return;
+   job=await request('/api/job/'+job.id);
   }
+  if(job.status&&job.status!=='completed')throw Error(job.error||'补标未完成');
+  if(state.accounts.active!==account)return;
+  const fresh=await request('/api/papers/'+p.id);
+  if(state.accounts.active!==account)return;
+  if(!fresh[target]||(fresh[target].generated_at||'')!==version)throw Error('阅读内容已更新，请刷新后查看');
   const current=state.papers.find(row=>row.id===p.id);
-  if(current?.translation&&(current.translation.generated_at||'')===version)current.translation.annotations=annotations;
+  if(current?.[target]&&(current[target].generated_at||'')===version)current[target]=fresh[target];
  }finally{
-  backfillPending.delete(p.id);
-  if(view==='paper'&&selected?.id===p.id){selected=state.papers.find(row=>row.id===p.id);renderReaderUpdate()}
+  backfillPending.delete(key);
+  if(state.accounts.active===account&&view==='paper'&&selected?.id===p.id){selected=state.papers.find(row=>row.id===p.id);renderReaderUpdate()}
  }
 }
 function translationView(p){
@@ -342,10 +349,9 @@ function translationView(p){
   const query=new URLSearchParams({translation:'1',crop:JSON.stringify([f.page,f.bbox,f.image_file||'',result.generated_at])});
   return readingFigure(p,f,`/files/${p.id}/${f.id}.png?${query}`);
  };
- const legacy=result.annotations?.version!==2;
  return `<div class="body-translation"><div class="translation-toolbar">
   <span class="small muted translation-date">${date(result.generated_at)}</span>
-  ${legacy?`<button type="button" class="textbtn small" id="backfill-marks" ${backfillPending.has(p.id)?'disabled':''}>${backfillPending.has(p.id)?'正在补标…':'补全分类标注'}</button>`:''}${translationMarksButton()}</div>
+  ${backfillButton(p,'translation')}${translationMarksButton()}</div>
   ${result.sections.map((s,i)=>`<div class="translation-fragment"><div data-translation-prose="${i}">${translatedProse(s,result.annotations?.sections?.[i])}</div>${(s.figures||[]).map(image).join('')}</div>`).join('')}</div>`;
 }
 function paper(){
@@ -359,7 +365,7 @@ function paper(){
  const figures=r?.figures||[],figuresById=new Map(figures.map(f=>[f.id,f])),sections=r?ReportView.sections(r):[];const figure=id=>{const f=figuresById.get(id);return f?readingFigure(p,f,ReaderState.figureUrl(p.id,f,true)):''};
  const used=new Set(r?.sections.flatMap(s=>s.figures)||[]),remainingFigures=figures.filter(f=>!used.has(f.id));
  return readerBack()+head(p.is_reference?'STYLE REFERENCE':'PAPER READING',ReportView.metadataInline(LibraryView.title(p)),`${p.page_count} 页 · ${p.is_reference?'用户提供的教材式学习稿':'已提取论文文字'} · ${p.pdf_released?'<span class="small muted">原文已释放</span> · <button class="textbtn small" data-storage="'+p.id+'">恢复原文</button>':`<a target="_blank" rel="noopener" href="${scopedFile(`/files/${p.id}/source.pdf`)}">打开原文 PDF ↗</a>`}`, `<div class="row paper-actions">${separateReader?'':newPaperPage(p)}${preferenceButtons(p)}${!p.pdf_released?'<button id="open-paper-figures" class="secondary">图表</button>':''}<button id="open-paper-chat" class="primary" aria-expanded="${paperChatOpen}">交流</button>${paperMore(p)}</div>`)+`
- <div class="workspace"><div class="reading-column"${paperChatOpen?' data-scroll-key="paper-reading"':''}><article class="reading">${sharedPaperHeader(p)}${contentNav}${p.translation?`<div id="reader-content-translation" data-marks="${translationMarksVisible()?'on':'off'}" role="tabpanel" aria-labelledby="reader-tab-translation" ${activeTab!=='translation'?'hidden':''}>${translationView(p)}</div>`:''}${r?`<div id="reader-content-report" role="tabpanel" aria-labelledby="reader-tab-report" ${activeTab!=='report'?'hidden':''}><div class="row"><span class="tag">${({overview:'中文速览',detailed:'中文精读',deep:'数学精读'})[r.mode]||'中文速览'}${r.paper_type==='survey'?' · 综述':''}</span><span class="small muted">${names[r.provider]||'历史接入'} · ${esc(r.model||'')} · ${date(r.generated_at)}</span></div><p class="lead" style="margin-top:22px">${ReportView.inline(ReportView.references(r.summary))}</p><div class="meta">${esc(r.scope)}<br>${r.vision?`附图 ${r.image_count} 张，图文理解取决于所用模型`:'未启用图片理解，图表解释依据文字和图注'}${p.is_reference?'<br>风格参考学习稿，非原始论文':''}</div>${r.figure_coverage?`<details class="source-caption"><summary>图表阅读清单 · 分析 ${r.figure_coverage.length} 项 / 收录 ${r.figures.length} 项</summary>${r.figure_coverage.map(f=>`<p>${esc(ReportView.references(f.label))} · ${f.included?'已收录':'未收录'}：${esc(f.reason)}</p>`).join('')}</details>`:''}${sections.filter(s=>!['relevance','paper_info','abstract'].includes(s.key)).map(s=>reportSectionView(s,p,figure)).join('')}${remainingFigures.length?`<section class="section"><h2>其他所选原文图表</h2><p class="muted small">模型未将这些图分配到章节，供对照原文。</p>${remainingFigures.map(f=>figure(f.id)).join('')}</section>`:''}${r.sections.some(s=>s.key==='relevance')?sections.filter(s=>s.key==='relevance').map(s=>reportSectionView(s,p,figure,true)).join(''):`<section class="section"><h2>助手判断</h2>${finishReading(p)}</section>`}</div>`:
+ <div class="workspace"><div class="reading-column"${paperChatOpen?' data-scroll-key="paper-reading"':''}><article class="reading">${sharedPaperHeader(p)}${contentNav}${p.translation?`<div id="reader-content-translation" data-marks="${translationMarksVisible()?'on':'off'}" role="tabpanel" aria-labelledby="reader-tab-translation" ${activeTab!=='translation'?'hidden':''}>${translationView(p)}</div>`:''}${r?`<div id="reader-content-report" role="tabpanel" aria-labelledby="reader-tab-report" ${activeTab!=='report'?'hidden':''}><div class="row"><span class="tag">${({overview:'中文速览',detailed:'中文精读',deep:'数学精读'})[r.mode]||'中文速览'}${r.paper_type==='survey'?' · 综述':''}</span><span class="small muted">${names[r.provider]||'历史接入'} · ${esc(r.model||'')} · ${date(r.generated_at)}</span>${backfillButton(p,'report')}</div><p class="lead" style="margin-top:22px">${ReportView.inline(ReportView.references(r.summary))}</p><div class="meta">${esc(r.scope)}<br>${r.vision?`附图 ${r.image_count} 张，图文理解取决于所用模型`:'未启用图片理解，图表解释依据文字和图注'}${p.is_reference?'<br>风格参考学习稿，非原始论文':''}</div>${r.figure_coverage?`<details class="source-caption"><summary>图表阅读清单 · 分析 ${r.figure_coverage.length} 项 / 收录 ${r.figures.length} 项</summary>${r.figure_coverage.map(f=>`<p>${esc(ReportView.references(f.label))} · ${f.included?'已收录':'未收录'}：${esc(f.reason)}</p>`).join('')}</details>`:''}${sections.filter(s=>!['relevance','paper_info','abstract'].includes(s.key)).map(s=>reportSectionView(s,p,figure)).join('')}${remainingFigures.length?`<section class="section"><h2>其他所选原文图表</h2><p class="muted small">模型未将这些图分配到章节，供对照原文。</p>${remainingFigures.map(f=>figure(f.id)).join('')}</section>`:''}${r.sections.some(s=>s.key==='relevance')?sections.filter(s=>s.key==='relevance').map(s=>reportSectionView(s,p,figure,true)).join(''):`<section class="section"><h2>助手判断</h2>${finishReading(p)}</section>`}</div>`:
  p.translation?'':`<div class="empty-icon">∿</div><h2>先看懂这篇论文在解决什么</h2><p class="muted">右侧生成中文解读，也可以围绕具体问题直接提问。</p><div class="section"><h3>按自己的思路读论文</h3><p class="muted">在右侧编辑叙述线，用词或句子说明希望如何展开，再生成解读。</p></div>`}</article>
  <section class="panel personal-notes" data-view-anchor="personal-notes"><div class="row" style="justify-content:space-between"><h2>我的思考 / 评价</h2><span class="small muted" id="notes-status">${notesDrafts.has(p.id)?'尚未保存':p.notes_updated_at?'已保存 · '+date(p.notes_updated_at):'仅保存你的文字'}</span></div><p class="hint">可以记下亮点、疑问、复现思路，或为什么觉得这篇论文不值得继续读。不会混入模型解读或自动导出。</p><textarea id="personal-notes" rows="7" maxlength="20000" placeholder="我认为这篇论文最有价值 / 最薄弱的地方是…">${esc(notesDrafts.get(p.id)??p.notes??'')}</textarea><button id="save-notes" class="primary">保存我的思考</button></section></div>
  <aside class="toolcol">${readingClue(p)}${identityFields(p)}<section class="panel">${paperTypeControl(p)}<h3>阅读方式</h3><select id="read-mode" class="wideinput"><option value="overview" ${(readingModes.get(p.id)||r?.mode||'overview')==='overview'?'selected':''}>中文速览 · 默认</option><option value="detailed" ${(readingModes.get(p.id)||r?.mode)==='detailed'?'selected':''}>中文精读 · 细致展开</option><option value="translation" ${readingModes.get(p.id)==='translation'?'selected':''}>全文翻译 · 忠实原文</option><option value="deep" ${(readingModes.get(p.id)||r?.mode)==='deep'?'selected':''}>数学精读 · 教材式</option></select><div class="style-sample-entry"><span>数学精读 · 参考例文</span><button id="manage-style-samples" class="textbtn small" type="button">${(state.style_samples||[]).length?`管理 · ${state.style_samples.filter(s=>s.enabled).length} 份启用`:'提供例文'}</button></div>${outlineEditor(p)}<label>图表阅读范围<select id="figure-scope"><option value="all" ${(readingScopes.get(p.id)||'all')==='all'?'selected':''}>全部图表 · 默认</option><option value="selected" ${readingScopes.get(p.id)==='selected'?'selected':''}>仅手动勾选的图表</option></select></label><p class="hint">全文翻译按原文顺序独立保存，不覆盖解读；图表保留原样、图注译为中文；不含参考文献与附录。研究论文讲清研究故事，综述论文梳理领域地图。速览与精读按叙述线展开，数学精读结合参考例文讲解。摘要、论文相关与助手判断独立保留。</p><div id="reading-task-status">${readingTaskStatus(p)}</div><button id="analyze" class="primary wideinput" ${analysisActive(p.id)?'disabled':''}>${analysisButtonLabel(p)}</button><button id="stop-analysis" class="textbtn wideinput" type="button" ${analysisActive(p.id)?'':'hidden'}>停止生成</button>${r?`<div class="report-tools"><button data-export="pdf" class="secondary" data-task>导出 PDF</button></div><p class="hint">PDF 保存当前解读，不额外调用模型。</p>${(p.exports||[]).filter(e=>e.format==='pdf').slice(-1).map(e=>`<a class="small export-download" href="${scopedFile(e.url)}">下载 PDF ↗</a>`).join('')}`:''}</section>
@@ -657,7 +663,7 @@ function bind(){
   $('#reader-content-translation').dataset.marks=enabled?'on':'off';
   translationToggle.setAttribute('aria-pressed',String(enabled));
  };
- if($('#backfill-marks'))$('#backfill-marks').onclick=()=>guard(backfillTranslationMarks);
+ document.querySelectorAll('[data-backfill-marks]').forEach(button=>button.onclick=()=>guard(()=>backfillReadingMarks(button)));
  document.querySelectorAll('[data-reader-tab]').forEach(button=>{
   button.onclick=()=>{
    readerContentTabs.set((state.accounts?.active||'default')+':'+selected.id,button.dataset.readerTab);
@@ -1118,7 +1124,7 @@ guard(async()=>{
  }
  if(chatPending.size)render();
  watchAnalyses();
- const pending=state.jobs.find(j=>(!separateReader||j.paper_id===selected?.id)&&!['analysis','chat','style-cache','knowledge-auto','translation-marks'].includes(j.kind)&&['running','queued'].includes(j.status));
+ const pending=state.jobs.find(j=>(!separateReader||j.paper_id===selected?.id)&&!['analysis','chat','style-cache','knowledge-auto','translation-marks','report-marks'].includes(j.kind)&&['running','queued'].includes(j.status));
  if(pending){
   if(pending.kind.startsWith('recommendation-'))await followModelJob(pending);
   else if(pending.kind==='title-search')await followTitleJob(pending);

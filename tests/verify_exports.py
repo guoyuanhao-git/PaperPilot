@@ -32,6 +32,7 @@ store.save('paper',p)
 p['figures'][0]['caption_zh'] = '图 1：用于验证裁剪的矩形示意图'
 for section in p['report']['sections']:
  section['highlights'] = [section['paragraphs'][0].split('。')[0]]
+p['report']['sections'][1]['annotations'] = [{'quote':'用户希望迅速理解论文的研究问题和方法来由','kind':'motivation','focus':False}]
 p['report']['sections'][2]['annotations'] = [{'quote':'数学表达需要保持可读','kind':'method','focus':True}]
 p['report']['sections'][2]['blocks']=[{k:v for k,v in p['report']['sections'][2].items() if k not in ('key','title','figure_first')}]
 p['report']['sections'][2].update(paragraphs=[],highlights=[],equations=[])
@@ -39,6 +40,7 @@ store.save('paper',p)
 info = exports.export(p['id'],'pdf',print)
 output = documents.directory(p['id']) / 'exports' / info['filename']
 html = next(documents.directory(p['id']).glob('build-*/report.html')).read_text()
+assert 'class="reading-mark mark-motivation" data-label="动机"' in html
 assert 'class="reading-mark mark-method" data-label="★ 方法"' in html
 assert '<p>测试 <span class="katex">' in html
 assert '<msub>' in html.split('<h1>',1)[1].split('</h1>',1)[0]

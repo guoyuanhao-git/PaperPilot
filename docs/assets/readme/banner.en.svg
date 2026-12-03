@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="250" viewBox="0 0 1120 250" role="img" aria-labelledby="title">
-<title id="title">PaperPilot · A personal workspace for reading papers in Chinese.</title>
+<title id="title">PaperPilot · Find papers, question the evidence, connect ideas.</title>
 <defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#8aaea0" opacity=".28"/></pattern></defs>
 <rect width="1120" height="250" rx="15" fill="#173d34"/>
 <path d="M641 0h479v250H641z" fill="url(#dots)"/>
 <g font-family="system-ui,'PingFang SC','Microsoft YaHei',sans-serif" fill="#f4f3e9">
 <text x="52" y="108" font-family="Georgia,'Times New Roman',serif" font-size="86" letter-spacing="-4">PaperPilot</text>
-<text x="55" y="164" font-size="23" font-weight="500">A personal workspace for reading papers in Chinese.</text>
+<text x="55" y="164" font-size="23" font-weight="500">Find papers, question the evidence, connect ideas.</text>
 <text x="56" y="213" font-size="16" fill="#bbd3c8">macOS · Windows　 /　 Codex · DeepSeek</text>
 </g>
 <g fill="none" stroke="#97c2ae" stroke-width="2">
@@ -16,7 +16,8 @@
 <rect x="701" y="41" width="144" height="178" rx="6" fill="#709083"/>
 <rect x="690" y="32" width="144" height="178" rx="6" fill="#fcfaf1"/>
 <path d="M710 62h67 M710 70h42" fill="none" stroke="#355b4f" stroke-width="4"/>
-<rect x="710" y="87" width="85" height="11" rx="2" fill="#e4d3ee"/><rect x="710" y="111" width="56" height="11" rx="2" fill="#cde4f5"/>
-<rect x="710" y="135" width="95" height="11" rx="2" fill="#cde3ce"/><rect x="710" y="159" width="67" height="11" rx="2" fill="#f6dca6"/>
+<rect x="710" y="87" width="85" height="11" rx="2" fill="#f9e8a8"/><rect x="710" y="111" width="56" height="11" rx="2" fill="#e8def6"/>
+<rect x="710" y="135" width="95" height="11" rx="2" fill="#d9eafa"/><rect x="710" y="159" width="67" height="11" rx="2" fill="#d6ebdd"/>
+<rect x="710" y="180" width="52" height="11" rx="2" fill="#f7d5cb"/>
 <path d="M710 93h76m-76 24h48m-48 24h88m-88 24h61M710 185h43" fill="none" stroke="#71867a" stroke-width="2"/>
 </g></svg>

@@ -213,7 +213,7 @@ def _build(paper, mode, config, progress, system, report_schema, validate_report
     chapters = (compose_textbook(report, figure_sections, invoke, config, figures, text, guide, style_examples)
                 if mode == 'deep' else compose_story(report, figure_sections, invoke, config, figures, text))
     chapters.append(compose_judgment(report, chapters, invoke))
-    report.update(sections=[abstract_section, *chapters], figure_captions=captions,
+    report.update(annotation_version=reading_marks.VERSION, sections=[abstract_section, *chapters], figure_captions=captions,
                   abstract=abstract, figure_coverage=coverage, figure_evidence=all_evidence, format_version=5)
     attach_cited_tables(report, figures, inspected_captions)
     info = report_cache.recent(paper, 'paper_info')
