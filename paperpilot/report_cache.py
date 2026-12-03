@@ -16,7 +16,7 @@ def recent(paper, key, at=None):
         return None
     if key == 'abstract' and not (value.get('original') and value.get('translation') and isinstance(value.get('pages'), list)):
         return None
-    if key == 'paper_info' and not (value.get('original_title') and isinstance(value.get('authors'), list)):
+    if key == 'paper_info' and not isinstance(value.get('authors'), list):
         return None
     # Legacy reports inherit their original generation date exactly once. Never
     # derive freshness from subsequent report regeneration or manual edits.
@@ -31,5 +31,8 @@ def recent(paper, key, at=None):
     except (TypeError, ValueError):
         return None
     cached = copy.deepcopy(value)
+    if key == 'paper_info':
+        from .paper_info import library_title
+        cached['original_title'] = library_title(paper)
     cached['fetched_at'] = stamp
     return cached

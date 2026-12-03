@@ -13,6 +13,11 @@ def norm(text):
     return re.sub(r'[^\w]', '', text.casefold())
 
 
+def title_key(value):
+    from .title_search import typography
+    return ''.join(re.findall(r'\w+|(?<=\d)\.(?=\d)', typography(value).casefold()))
+
+
 def fetch(url, host):
     def check(value):
         p = urllib.parse.urlsplit(value)
@@ -32,7 +37,10 @@ def fetch(url, host):
 
 def venue(paper, info):
     """Only exact-title records with explicit publication/acceptance evidence qualify."""
-    if not info.get('authors'): return None
+    from .news_metadata import unresolved
+    if not info.get('authors') or unresolved({'title': info.get('original_title')}): return None
+    expected_title = title_key(info['original_title'])
+    if not expected_title: return None
     checked=datetime.now(ZoneInfo('Asia/Shanghai')).strftime('%Y-%m-%d')
     try:
         ident=re.sub(r'v\d+$','',discovery.arxiv_id(paper.get('source_url','')))
@@ -40,7 +48,7 @@ def venue(paper, info):
         root=ET.fromstring(fetch(url,'export.arxiv.org'))
         ns={'a':'http://www.w3.org/2005/Atom','x':'http://arxiv.org/schemas/atom'}
         entry=root.find('a:entry',ns)
-        if entry is not None and norm(entry.findtext('a:title','',ns))==norm(info['original_title']):
+        if entry is not None and title_key(entry.findtext('a:title','',ns))==expected_title:
             journal=entry.findtext('x:journal_ref','',ns).strip()
             comment=entry.findtext('x:comment','',ns).strip()
             accepted=re.search(r'\b(?:accepted (?:by|at|to|for(?: publication in)?)|published (?:at|in))\s+([^.;\n]+)',comment,re.I)
@@ -54,7 +62,7 @@ def venue(paper, info):
         items=json.loads(fetch(url,'api.crossref.org')).get('message',{}).get('items',[])
         for item in items:
             if item.get('type') not in ('journal-article','proceedings-article'):continue
-            if not any(norm(t)==norm(info['original_title']) for t in item.get('title',[])):continue
+            if not any(title_key(t)==expected_title for t in item.get('title',[])):continue
             people=item.get('author') or []
             expected=info.get('authors') or []
             if not people or not expected or norm(people[0].get('given','')+' '+people[0].get('family',''))!=norm(expected[0]['name']):continue

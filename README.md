@@ -1,12 +1,11 @@
 <p align="center">
-  <img src="docs/assets/readme/banner.svg" alt="PaperPilot：让读过的论文，成为下一步研究的起点。" width="100%">
+  <img src="docs/assets/readme/banner.svg" alt="PaperPilot · 中文论文阅读、证据标注与个人研究图谱" width="100%">
 </p>
 
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <strong>用中文读懂论文，把值得回看的工作连成自己的知识图谱。</strong><br>
-  A local-first research workspace for reading papers and connecting ideas.
+  <strong>中文全文翻译 · 分层阅读报告 · 个人知识图谱</strong>
 </p>
 
 <p align="center">
@@ -22,9 +21,13 @@
   本地保存 &nbsp; / &nbsp; Codex · DeepSeek &nbsp; / &nbsp; macOS · Windows
 </p>
 
-PaperPilot 是为中文读者设计的本地科研工作台。打开一篇英文论文，可以按原文顺序读中文译文，对照原图和公式；想弄清方法为什么有效，再切到阅读报告。两种读法共用一份摘要和论文信息。
+作者提出了什么？哪组实验支撑它？换一个场景还成立吗？打开英文论文，PaperPilot 会在生成中文译文或阅读报告时，把值得回看的原句标为**主张、方法、证据、边界**。与你的研究主线或这篇论文的关注问题直接相关时，旁边会多一颗 ★。关掉「AI 标注」，就在原处自己读一遍。
 
-对具身智能研究者，阅读还可以从一份讲解 PPT 开始。每天用日报了解领域进展，哪些论文值得进入自己的研究图谱，由你在阅读中决定。
+<img src="docs/assets/readme/annotations.png" alt="全文翻译实机演示：动作复用的主张、方法、实验证据，以及带星标的适用边界" width="100%">
+
+*真实界面，合成论文示例。*
+
+对具身智能研究者，阅读可以从一份讲解 PPT 开始。浏览每日论文或近 7 天、30 天热门榜，快速了解工作，再决定哪些论文值得精读、进入自己的图谱。
 
 | 一篇论文值得投入多少注意力？ | 它在图谱里的位置 |
 | --- | --- |
@@ -60,7 +63,7 @@ PaperPilot 是为中文读者设计的本地科研工作台。打开一篇英文
 
 **从 HuggingFace 具身智能方向精选论文，到已制作好的讲解 PPT，再到你的个人精读。** [具身日报](https://ipplab.github.io/embodied-ai-daily-papers/)是课题组独立维护的公开项目，PaperPilot 把它接入你的日常科研工作台。
 
-1. **先筛选**：按日期浏览入选论文，展开概括，快速判断是否值得关注。
+1. **先筛选**：按日期浏览，或查看近 7 天、30 天按 HF 累计点赞排序的前 12 篇，展开概括，快速判断是否值得关注。
 2. **先看讲解**：点击论文标题，直接打开具身日报已制作的讲解幻灯片，网页端以 PDF 阅读版呈现，无需在 PaperPilot 重新调用模型生成。
 3. **再决定读什么**：把候选放进待读清单，准备细读时再导入原文，生成译文或报告，随时追问并记下思考。
 

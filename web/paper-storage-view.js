@@ -120,7 +120,10 @@ function openRemoveFigure(id,figureId){
   try{
    const updated=await request('/api/figure-remove',{id,figure_id:figureId,expected});
    acceptPaperUpdate(updated);const position=ViewContinuity.capture($('#app'));
-   dialog.close();render(position);toast('图表候选已移除');
+   const scroll=$('#paper-figures-dialog').scrollTop;
+   dialog.close();render(position);
+   if(view==='paper'&&selected?.id===id)openPaperFigures({dialogScroll:scroll});
+   toast('图表候选已移除');
   }catch(e){const error=$('#storage-operation-error');error.hidden=false;error.textContent=e.message}
   finally{storageDialogBusy(dialog,false)}
  };

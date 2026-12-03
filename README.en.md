@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/readme/banner.en.svg" alt="PaperPilot — Turn the papers you read into your next research step." width="100%">
+  <img src="docs/assets/readme/banner.en.svg" alt="PaperPilot — Chinese paper reading with annotated evidence and personal research graphs." width="100%">
 </p>
 
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
@@ -20,9 +20,13 @@
 
 <p align="center">Local storage &nbsp; / &nbsp; Codex · DeepSeek &nbsp; / &nbsp; macOS · Windows</p>
 
-PaperPilot is a local research workspace for Chinese-speaking readers. Open an English paper and read the body in Chinese alongside the original figures, or switch to a reading report for an explanation of the method. Both views share the abstract and paper details.
+What do the authors claim? Which experiment supports it? Where does the method break down? PaperPilot generates a Chinese translation or reading report with four kinds of inline annotations: **claim, method, evidence, and limitation**. A ★ flags passages directly relevant to your research threads or questions about the paper. Turn annotations off to read the same text on your own.
 
-For embodied AI researchers, reading can start before downloading the paper. Browse the daily slide decks to follow the field, then decide which papers belong in your personal knowledge graph.
+<img src="docs/assets/readme/annotations.png" alt="The Chinese reader showing a claim, method, evidence, and a starred limitation in a synthetic robotics paper" width="100%">
+
+*Actual Chinese interface with a synthetic paper.*
+
+For embodied AI research, start with a slide deck from the daily feed or the 7- and 30-day charts, ranked by cumulative Hugging Face likes. Decide which papers deserve a close read and a place in your research graph.
 
 | How you engage with a paper | Where it appears |
 | --- | --- |

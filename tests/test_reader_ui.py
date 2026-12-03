@@ -19,6 +19,21 @@ assert.equal(r.caption({id:'fig-10',kind:'figure',caption:'table 4: Results',cap
 assert.equal(r.label({id:'fig-10',caption:'User crop'}),'Figure');
 '''], cwd=store.ROOT, check=True, capture_output=True)
 
+    def test_metadata_math_in_existing_titles_and_abstracts(self):
+        subprocess.run(['node', '-e', r'''
+const assert=require('node:assert/strict'),reader=require('./web/report-view.js'),katex=require('katex');
+const math=(tex,displayMode)=>katex.renderToString(tex,{displayMode,throwOnError:true,trust:false});
+const title=reader.metadataInline('2504 · π_{0.5}: A Model',math);
+assert.match(title, /<msub><mi>π<\/mi><mn>0\.5<\/mn><\/msub>/);
+const abstract=reader.sectionBody({key:'abstract',paragraphs:[String.raw`使用pi_{0}，对比\pi_{0.5}、$x_i$ 与 \(y^2\)。`]},false,math);
+assert.equal((abstract.match(/<msub>/g)||[]).length,3);
+assert.match(abstract,/<msup>/);
+assert.equal((abstract.match(/<mi>π<\/mi>/g)||[]).length,2);
+const plain='API file_name api_{0} beta Version 0.5 https://example.org/pi_{0}';
+assert.equal(reader.metadataInline(plain,math),plain);
+assert.equal(reader.metadataInline('`pi_{0}` <img>',math),'<code>pi_{0}</code> &lt;img&gt;');
+'''], cwd=store.ROOT, check=True)
+
     def test_report_inline_math_and_legacy_equation_notes(self):
         subprocess.run(['node', '-e', r'''
 const assert=require('node:assert/strict'),r=require('./web/report-view.js'),katex=require('katex');

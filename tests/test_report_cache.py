@@ -33,6 +33,7 @@ class CachedReading(unittest.TestCase):
     def test_regeneration_skips_only_static_model_stages_and_expires_independently(self):
         p = documents.ingest(test_core.pdf(), 'cache.pdf')
         stamp = report_cache.now()
+        p['original_title'] = 'π_{0.5}: Imported title'
         p['abstract'] = 'This is the complete original abstract supplied by the paper source.'
         p.pop('abstract_record', None)
         service.store.save('paper', p)
@@ -43,6 +44,9 @@ class CachedReading(unittest.TestCase):
             result, _ = reading.build(p, 'overview', store.settings(), lambda _: None, 'test', service.report_schema, service.validate_report)
         extract.assert_not_called()
         self.assertEqual(p['report'], snapshot)
+        self.assertEqual(result['title'], p['original_title'])
+        self.assertEqual(result['paper_info']['original_title'], p['original_title'])
+        self.assertFalse(any('title' in c.kwargs['schema']['properties'] for c in model.call_args_list))
         self.assertEqual(result['abstract']['fetched_at'], stamp)
         self.assertEqual(result['paper_info']['fetched_at'], stamp)
         self.assertEqual(result['sections'][0]['paragraphs'], ['保持原摘要。'])

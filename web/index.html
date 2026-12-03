@@ -5,7 +5,7 @@
   <title>PaperPilot · 个人科研助手</title>
   <link rel="icon" type="image/svg+xml" href="/icons/paperpilot.svg?v=2">
   <meta name="theme-color" content="#31594D">
-  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/vendor/katex.min.css">
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/reading-marks.css"><link rel="stylesheet" href="/vendor/katex.min.css">
   <script defer src="/vendor/katex.min.js"></script><script defer src="/report-view.js"></script><script defer src="/chat-view.js"></script><script defer src="/library-view.js"></script><script defer src="/embodied-view.js"></script><script defer src="/discover-view.js"></script><script defer src="/graph-navigation.js"></script><script defer src="/graph-metrics.js"></script><script defer src="/knowledge-view.js"></script><script defer src="/view-continuity.js"></script><script defer src="/reading-chat-entry.js"></script><script defer src="/reader-split.js"></script><script defer src="/reader-state.js"></script><script defer src="/paper-storage-view.js"></script><script defer src="/workspace-view.js"></script><script defer src="/model-setup-view.js"></script><script defer src="/app.js"></script>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <button data-view="profile"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0M16 9h2M16 13h2"/></svg></span>研究档案</button>
       <button data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg></span>设置</button>
     </nav>
-    <div class="research-note"><span class="dot"></span>你的研究主线<strong id="mainline-title">填写你的研究主线</strong><button id="mainline-more" class="textbtn small" hidden>还有 1 条主线 ↗</button></div>
+    <div class="research-note"><button type="button" id="mainline-profile" class="textbtn small" title="编辑研究主线"><span class="dot"></span>你的研究主线</button><div id="mainline-title">填写你的研究主线</div></div>
     </div>
     <div class="sidebar-foot"><span id="provider-badge">Codex 订阅</span><small>本地保存 · 按需调用</small></div>
   </aside>
@@ -31,7 +31,11 @@
     <div id="app"></div>
   </main>
   <button id="floating-paper-figures" class="floating-paper-chat floating-paper-figures" type="button" aria-label="查看和调整论文图表" title="查看和调整论文图表" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m4 17 5-5 4 4 3-3 4 4"/><circle cx="15" cy="8" r="1.5"/></svg><span>图表</span></button>
-  <dialog id="paper-figures-dialog" aria-labelledby="paper-figures-title"><div class="dialog-head"><h2 id="paper-figures-title">原文图表</h2><button id="close-paper-figures" class="iconbtn" aria-label="关闭图表列表">✕</button></div><div id="paper-figures-list"></div><button id="picker-add-figure" class="textbtn">＋ 从原文添加图表</button></dialog>
+  <dialog id="figure-viewer" aria-labelledby="figure-viewer-title">
+    <div class="figure-viewer-bar"><h2 id="figure-viewer-title">图表</h2><button type="button" class="textbtn" id="figure-viewer-zoom">放大细看</button><button type="button" class="iconbtn" id="figure-viewer-close" aria-label="关闭大图" autofocus>✕</button></div>
+    <div class="figure-viewer-stage" tabindex="0" aria-label="图表查看区"><img alt=""></div>
+  </dialog>
+  <dialog id="paper-figures-dialog" aria-labelledby="paper-figures-title"><div class="dialog-head"><h2 id="paper-figures-title">原文图表</h2><button id="close-paper-figures" class="iconbtn" aria-label="关闭图表列表">✕</button></div><label class="picker-scope">解读范围<select id="picker-scope"><option value="all">全部图表</option><option value="selected">仅手动勾选</option></select></label><div id="paper-figures-list"></div><button type="button" id="picker-translate" class="textbtn small" hidden>改写勾选图注</button><button id="picker-add-figure" class="textbtn">＋ 从原文添加图表</button></dialog>
   <button id="floating-paper-chat" class="floating-paper-chat" type="button" aria-label="和助手聊论文" title="和助手聊论文" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l-4 3 1.8-6A8 8 0 1 1 20 11.5Z"/><path d="M7 9h8M7 13h5"/></svg><span>交流</span></button>
   <div id="jobbar" hidden><span class="spinner"></span><span id="jobtext"></span></div>
   <div id="toast" role="status" hidden></div>

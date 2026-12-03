@@ -8,7 +8,7 @@ import copy
 import re
 import uuid
 from . import cancellation
-from . import documents, providers, store, paper_info, report_cache, reasoning, reading_outline, paper_types, paper_abstracts
+from . import documents, providers, store, paper_info, report_cache, reasoning, reading_outline, paper_types, paper_abstracts, reading_marks
 from .schemas import obj
 
 
@@ -46,6 +46,8 @@ def build(paper, mode, config, progress, system, report_schema, validate_report,
 def _build(paper, mode, config, progress, system, report_schema, validate_report, figure_scope, checkpoints):
     paper = dict(paper, reading_outline=paper_types.outline(paper))
     system += '\n' + paper_types.instruction(paper) + '\n' + INLINE_MATH_RULE
+    mark_context = reading_marks.focus_context(paper)
+    system += '\n对 schema 中的结构化 highlights：' + reading_marks.RULE + '\n星标依据：' + (mark_context or '无')
     config = dict(config, output_tokens=providers.output_limit(config))
     figures = sorted([dict(f, selected=True) for f in paper['figures'] if not f.get('duplicate_of') and (figure_scope == 'all' or f['selected'])],
                      key=lambda f: (f['page'], f['bbox'][1], f['bbox'][0]))
@@ -131,7 +133,7 @@ def _build(paper, mode, config, progress, system, report_schema, validate_report
                    + '框架，每一步 1–2 个短段落，指出本章需解释的问题、公式或证据，不在此展开全文。')
     structure = (reading_outline.instruction(outline) if custom_outline else
                  'sections 必须依次包含 motivation/method/experiments/conclusion，分别简述问题与瓶颈、方法及实现连接、全局实验证据与局限、对开篇问题的最终回答及证据边界；结论回扣动机，不引入新实验事实。')
-    prompt = (framing + '只输出 JSON。title 保留论文原始标题，不翻译、不加日期；summary 一句话核心。' + structure
+    prompt = (framing + '只输出 JSON。summary 一句话核心。' + structure
               + '助手判断会单独生成，本步不写 relevance。'
               '不适用的评测据实说明，不强求实验。每节包含 key,title,paragraphs,highlights,pages,figures,equations。'
               '本步 figures 和 figure_captions 均为空数组。highlights 最多 3 条，每条不超过 100 字且逐字来自本节正文。'
@@ -144,7 +146,7 @@ def _build(paper, mode, config, progress, system, report_schema, validate_report
         section_schema['items']['properties']['key'] = {'type': 'string', 'enum': [s['key'] for s in chapter_specs]}
     result = invoke('建立问题、方法与证据的阅读框架', prompt, frame_schema)
     clean_highlights(result['value'].get('sections', []))
-    report = validate_report(result['value'], dict(paper, figures=[]))
+    report = validate_report(dict(result['value'], title=paper_info.library_title(paper)), dict(paper, figures=[]))
     report['reading_outline'] = outline
     report['paper_type'] = paper_types.effective(paper)
     figure_sections, captions, coverage = [], [], []
@@ -221,7 +223,11 @@ def _build(paper, mode, config, progress, system, report_schema, validate_report
     else:
         info = paper_info.extract(paper, invoke)
     report['paper_info'] = info
-    report['title'] = report['paper_info']['original_title']
+    if not mark_context:
+        for chapter in report['sections']:
+            for block in chapter.get('blocks', [chapter]):
+                for mark in block.get('annotations', []):
+                    mark['focus'] = False
     normalize_report_labels(report)
     clean_highlights(report['sections'])
     validate_report(report, inspection_paper)
@@ -277,7 +283,7 @@ def compose_textbook(report, evidence, invoke, config, sources, text, guide, sty
         if frame['key'] == 'conclusion':
             frame = {**frame, 'title': '结论'}
         ids = [fid for s in evidence if s['focus'] == frame['key'] for fid in s['figures']]
-        block = obj({'paragraphs': array(string), 'highlights': array(string),
+        block = obj({'paragraphs': array(string), 'highlights': reading_marks.SCHEMA,
                      'figures': array({'type': 'string', 'enum': ids}) if ids else {'type':'array','items':string,'maxItems':0},
                      'data_tables': array({'type':'string','enum':[f['id'] for f in sources if is_table(f)]}) if any(is_table(f) for f in sources) else {'type':'array','items':string,'maxItems':0}, 'pages': array({'type':'integer'}),
                      'equations': array(obj({'latex':string,'meaning':string,'implementation':string}))})
@@ -324,6 +330,9 @@ def clean_highlights(sections):
         paragraphs = section.get('paragraphs', [])
         hints = section.get('highlights', [])
         if isinstance(paragraphs, list):
+            if isinstance(hints, list) and any(isinstance(h, dict) for h in hints):
+                section['annotations'] = reading_marks.checked(hints, paragraphs)
+                hints = [row['quote'] for row in section['annotations']]
             section['highlights'] = [h for h in hints if isinstance(h, str) and 1 <= len(h) <= 100
                                      and any(isinstance(p, str) and h in p for p in paragraphs)][:3] if isinstance(hints, list) else []
 
@@ -399,7 +408,7 @@ def compose_story(report, evidence, invoke, config, sources=None, source_text=''
             ids = [fid for s in batch for fid in s['figures']]
             figure_schema = {'type': 'string', 'enum': ids} if ids else string
             figure_list = array(figure_schema) if ids else {'type': 'array', 'items': string, 'maxItems': 0}
-            block = obj({'paragraphs': array(string), 'highlights': array(string), 'figures': figure_list,
+            block = obj({'paragraphs': array(string), 'highlights': reading_marks.SCHEMA, 'figures': figure_list,
                          'data_tables': array({'type':'string','enum':[f['id'] for f in sources if is_table(f)]} if any(is_table(f) for f in sources) else string),
                          'pages': array({'type': 'integer'}), 'equations': array(obj({'latex': string, 'meaning': string, 'implementation': string}))})
             budget = (max(120, 1000 // len(specs)) if custom_outline else
@@ -417,7 +426,7 @@ def compose_story(report, evidence, invoke, config, sources=None, source_text=''
                       '本次给定的每个图表 ID 必须在 blocks 的 figures 中恰好出现一次，不能遗漏或引用其他 ID。'
                       '跨章节可以在正文提及已经展示过的 Figure/Table，但不能再次填入 figures；本批 ID 为空时，每个 figures 必须为 []。'
                       '引用表格数值时，data_tables 必须填对应的原文表格 ID，即便该表未在初筛入选；正文明确写 Table 编号，最终会附上该表完整数据和表标题。不引用表格数字则 data_tables=[]。'
-                      'highlights 取本 block 正文中逐字出现的 1–3 条短句，每条不超过 100 字；必要公式放 equations。'
+                      'highlights 可为空，取本 block 正文中逐字出现的 0–3 条短句，每条不超过 100 字；必要公式放 equations。'
                       '每条公式的 meaning 用一句简洁中文概括这条公式的功能、为何需要它，必要时解释关键符号；不要使用思想与符号、实现连接这类固定标签，不再复述公式已经给出的实现步骤。implementation 填空字符串。'
                       + ('这是速览：本次正文控制在 ' + str(budget) + ' 中文字左右，最多 3 个短段落；只讲最关键的因果链和结论。不要逐一描述坐标/颜色/操作轨迹，不复述图注，局限集中一句。' if brief else '本次精读正文可写 500–900 中文字，展开必要公式与实现。')
                       + ('\n前面完整论证：' + json.dumps(chapters, ensure_ascii=False) if key == 'conclusion' else '')
@@ -556,6 +565,8 @@ def normalize_report_labels(report):
         s['title'] = text(s['title'])
         for b in [s, *s.get('blocks', [])]:
             b['paragraphs'] = [text(p) for p in b['paragraphs']]
+            for mark in b.get('annotations', []):
+                mark['quote'] = text(mark['quote'])
             b['highlights'] = [text(h) for h in b.get('highlights', [])]
     for caption in report.get('figure_captions', []):
         caption['caption'] = text(caption['caption'])

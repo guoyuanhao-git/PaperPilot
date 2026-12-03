@@ -43,7 +43,7 @@ def apply(paper, first_page=''):
         report = paper['report']
         if report.get('paper_info'):
             paper_info.apply_defaults(report['paper_info'], paper)
-        base = report.get('paper_info', {}).get('original_title') or paper.get('original_title') or paper.get('title') or report.setdefault('base_title', report['title'])
+        base = paper_info.library_title(paper)
         # Prevent a model-supplied date prefix from doubling the verified prefix.
         if month:
             base = re.sub(r'^\d{4}\s*[·:：—-]\s*', '', base)

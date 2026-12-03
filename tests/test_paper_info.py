@@ -9,6 +9,15 @@ class PaperInfo(test_core.unittest.TestCase):
         names.start()
         self.addCleanup(names.stop)
 
+    def test_imported_title_is_not_requested_or_checked_against_pdf(self):
+        paper = {'original_title': 'π_{0.5}: A Synthetic Study'}
+        def metadata(stage, prompt, schema):
+            self.assertNotIn('original_title', schema['properties'])
+            return {'value': {'authors': [], 'original_title': 'Unsolicited model title'}}
+        with patch.object(paper_info, 'source_material', return_value=('No recoverable title', [])):
+            self.assertEqual(paper_info.extract(paper, metadata)['original_title'], paper['original_title'])
+            self.assertEqual(paper_info.extract({}, metadata)['original_title'], '')
+
     def test_original_title_and_missing_dates(self):
         paper={'title':'Original Title','source_url':'https://arxiv.org/abs/2109.00001','report':{'title':'中文标题','base_title':'中文标题'}}
         publication.apply(paper);publication.apply(paper)

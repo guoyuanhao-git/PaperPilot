@@ -1,4 +1,5 @@
 import tempfile
+from datetime import date, timedelta
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -43,6 +44,40 @@ class EmbodiedDaily(unittest.TestCase):
             self.assertTrue(feed.listing('2026-10-01')['stale'])
             with self.assertRaises(ValueError):
                 feed.listing('2026-10-02')
+
+    def test_popular_matches_official_eligibility_boundaries_ties_and_cap(self):
+        today = date(2026, 10, 31)
+        def row(i, age, likes):
+            return {**self.paper, 'id': f'2610.{i:05d}', 'likes': likes,
+                    'downloads': {'pdf': 'slides.pdf', 'pptx': 'slides.pptx'},
+                    'hf_dates': [(today - timedelta(days=age)).isoformat()]}
+        rows = [row(i, 0, 2) for i in range(13, 0, -1)]
+        rows += [row(20, 6, 42), row(21, 7, 70), row(22, 29, 90), row(23, 30, 100),
+                 row(24, -1, 101), {**row(25, 0, 500), 'downloads': {'pdf': 'preview'}},
+                 {**row(26, 0, 40), 'hf_dates': ['2026-05-12', '2026-10-28']}]
+        rows += [rows[-1]]
+        week = feed.popular_items(rows, today, 7)
+        month = feed.popular_items(rows, today, 30)
+        self.assertEqual([p['id'] for p in week], [f'2610.{i:05d}' for i in [20,26,*range(1,11)]])
+        self.assertEqual([p['id'] for p in month[:4]], [f'2610.{i:05d}' for i in [22,21,20,26]])
+        self.assertEqual([p['rank'] for p in week], list(range(1,13)))
+        self.assertEqual(week[0]['likes'], 42)
+
+    def test_popular_snapshots_support_local_actions_and_period_specific_fallback(self):
+        today = feed.datetime.now(feed.ZoneInfo('Asia/Shanghai')).date().isoformat()
+        self.paper.update(hf_dates=[today], downloads={'pdf':'slides.pdf','pptx':'slides.pptx'})
+        with patch.object(feed, 'fetch', return_value=self.response):
+            week = feed.listing(days='7')
+            self.assertEqual(week['as_of'], today)
+            self.assertEqual(feed.listing(days=7)['id'], week['id'])
+            self.assertNotEqual(feed.listing(today)['id'], week['id'])
+            self.assertEqual(collections.save('embodied-daily', week['id'], '2610.12345')['paper']['likes'], 0)
+        store.save('embodied_listing', {**week, 'fetched_at':0})
+        with patch.object(feed, 'fetch', side_effect=OSError('offline')):
+            self.assertTrue(feed.listing(days=7)['stale'])
+            for args in ({'days':30}, {'days':8}, {'days':'7', 'day':today}):
+                with self.assertRaises(ValueError):
+                    feed.listing(**args)
 
     def test_wrong_day_and_invalid_id_rejected(self):
         with patch.object(feed, 'fetch', return_value=self.response):

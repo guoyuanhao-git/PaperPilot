@@ -6,9 +6,19 @@ from . import documents, scholarly_metadata, author_names, report_cache
 from .schemas import obj
 
 
+def library_title(paper):
+    """Use the imported title, retaining title records from older libraries."""
+    report = paper.get('report') or {}
+    shared = paper.get('paper_info') or {}
+    revision = paper.get('pdf_sha256') or paper.get('id')
+    return (paper.get('original_title') or (report.get('paper_info') or {}).get('original_title')
+            or (shared.get('original_title') if revision and paper.get('paper_info_revision') == revision else '')
+            or paper.get('title') or report.get('base_title') or report.get('title') or '')
+
+
 def schema():
     string = {'type': 'string'}
-    return obj({'original_title': string, 'authors': {'type': 'array', 'items': obj({'name': string, 'affiliations': {'type': 'array', 'items': string}, 'emails': {'type':'array','items':string}, 'corresponding':{'type':'boolean'}, 'corresponding_evidence':string})},
+    return obj({'authors': {'type': 'array', 'items': obj({'name': string, 'affiliations': {'type': 'array', 'items': string}, 'emails': {'type':'array','items':string}, 'corresponding':{'type':'boolean'}, 'corresponding_evidence':string})},
                 'organizations':{'type':'array','items':string}, 'project_url': string, 'code_url': string})
 
 
@@ -18,7 +28,8 @@ def source_material(paper):
     urls = set(re.findall(r'https?://[^\s<>\)\]}]+', text))
     # PDF links often wrap across lines; use actual URI annotations as well.
     from pypdf import PdfReader
-    for page in PdfReader(documents.directory(paper['id']) / 'source.pdf').pages:
+    reader = PdfReader(documents.directory(paper['id']) / 'source.pdf')
+    for page in reader.pages:
         for ref in page.get('/Annots', []):
             annot = ref.get_object()
             action = annot.get('/A', {})
@@ -100,7 +111,7 @@ def set_citations(paper, values):
 
 def extract(paper, invoke):
     text, urls = source_material(paper)
-    prompt = ('仅从原论文提取身份信息，不翻译或改写论文标题。authors 按原文署名顺序列出，每位作者的 affiliations 仅填本文署名单位。'
+    prompt = ('仅从原论文提取作者、单位和链接。authors 按原文署名顺序列出，每位作者的 affiliations 仅填本文署名单位。'
               'PDF 提取常会丢失空格：name、affiliations、organizations 需恢复人名与英文单词间的正常空格（如 FirstnameLastname → Firstname Lastname），但不翻译、不更换姓名与机构；证据片段仍保留原文。'
               'organizations 按论文署名顺序去重列出所有组织，不只是第一作者和通讯作者的单位。emails 只填能明确归属该作者的原文邮箱。'
               'corresponding 仅在原文明确标为通讯作者时为 true，并在 corresponding_evidence 逐字引用带该作者名字和标记的原文片段；不要把末位作者、项目负责人或共同一作默认当通讯。证据不足为 false，evidence 为空。'
@@ -108,12 +119,9 @@ def extract(paper, invoke):
               'project_url 为本文项目主页，code_url 为本文官方代码仓库，只能从给定链接中选择，不使用参考文献项目。不要猜测引用量。'
               '\n原文首页与后续页：\n' + text[:18000] + '\n原文实际链接：' + json.dumps(urls, ensure_ascii=False))
     info = invoke('整理作者、单位与项目链接', prompt, schema())['value']
-    if not isinstance(info, dict) or not isinstance(info.get('original_title'), str) or not isinstance(info.get('authors'), list):
+    if not isinstance(info, dict) or not isinstance(info.get('authors'), list):
         raise ValueError('论文相关信息格式无效')
     grounded = norm(text)
-    title = info['original_title'].strip()
-    if not title or norm(title) not in grounded:
-        raise ValueError('无法在原文核对论文标题，未保存')
     authors = []
     for a in info['authors']:
         if not isinstance(a, dict) or not isinstance(a.get('name'), str) or not isinstance(a.get('affiliations'), list):
@@ -123,7 +131,7 @@ def extract(paper, invoke):
             corresponding=(a.get('corresponding') is True and isinstance(evidence,str) and bool(norm(evidence)) and norm(evidence) in grounded and norm(a['name']) in norm(evidence) and bool(re.search(r'corresponding\s*author|通讯作者',text,re.I)))
             emails=[e for e in a.get('emails',[]) if isinstance(e,str) and re.fullmatch(r'[A-Za-z0-9_.+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',e) and e.lower() in text.lower()]
             authors.append({'name': a['name'], 'affiliations': [v for v in a['affiliations'] if isinstance(v,str) and norm(v) and norm(v) in grounded], 'emails':emails,'corresponding':corresponding,'corresponding_evidence':evidence if corresponding else ''})
-    result = {'original_title': title, 'authors': authors, 'source_url': paper.get('source_url', ''),
+    result = {'original_title': library_title(paper), 'authors': authors, 'source_url': paper.get('source_url', ''),
               'project_url': info.get('project_url') if info.get('project_url') in urls else '',
               'code_url': info.get('code_url') if info.get('code_url') in urls else '',
               'organizations':list(dict.fromkeys(v for v in info.get('organizations',[v for a in authors for v in a['affiliations']]) if isinstance(v,str) and norm(v) and norm(v) in grounded)), 'metadata_version':3,

@@ -13,13 +13,17 @@ const methods=source.slice(source.indexOf('function analysisActive('),source.ind
 const c=vm.createContext({assert,setTimeout:(f)=>setTimeout(f,1)});
 vm.runInContext(`
 let state={analysis_jobs:{p:{id:'old',paper_id:'p',status:'running'}}},selected={id:'p'},view='paper';
-const analysisSubmitting=new Set(),analysisObservers=new Map();
+const readingModes=new Map(),analysisSubmitting=new Set(),analysisObservers=new Map();
 const elements={'#stop-analysis':{},'#analyze':{},'#reading-task-status':{}};
 const $=key=>elements[key];function readingTaskStatus(){return ''}function latestReadingTask(){return state.analysis_jobs.p}
 function toast(){}async function reload(){}function renderReaderUpdate(){}
 let handler;async function request(...args){return handler(...args)}
 `+methods+`
 async function test(){
+ state.analysis_jobs.p={id:'old',paper_id:'p',status:'failed',mode:'translation'};
+ readingModes.set('p','translation');assert.equal(analysisButtonLabel(selected),'重试全文翻译');
+ readingModes.set('p','overview');assert.equal(analysisButtonLabel(selected),'生成解读');
+ state.analysis_jobs.p.status='running';
  let poll;
  handler=(path)=>path==='/api/job/old'?new Promise(r=>poll=r):Promise.resolve({id:'old',paper_id:'p',status:'cancelled'});
  const observer=followAnalysis(state.analysis_jobs.p);

@@ -18,8 +18,8 @@ def generator(paper):
         props = schema['properties']
         if 'type' in props:
             return response({'type':'research','reason':'原文提出并验证方法。'})
-        if 'original_title' in props:
-            return response({'original_title':'Research motivation: action generation for robot manipulation.', 'authors':[], 'project_url':'','code_url':''})
+        if 'authors' in props:
+            return response({'authors':[], 'project_url':'','code_url':''})
         if 'paragraphs' in props:
             return response({'paragraphs': ['这项设计值得借鉴，但证据仅限当前任务。', '建议先核对关键假设，再做一个小规模验证。']})
         if 'translation' in props:
@@ -29,7 +29,7 @@ def generator(paper):
             return response({'decisions':[{'id':f['id'],'include':f['region']!='appendix','reason':'关键证据或重复细节','caption':'简短中文图注','focus':'method'} for f in catalog]})
         if 'blocks' in props:
             ids=json.loads(messages[0]['content'].split('必须使用的图表 ID：')[1])
-            return response({'blocks':[{'paragraphs':['问题引出方法，再通过证据检验。'], 'highlights':[], 'figures':ids, 'pages':[1], 'equations':[]}]})
+            return response({'blocks':[{'paragraphs':['问题引出方法，再通过证据检验。'], 'highlights':[{'quote':'通过证据检验','kind':'method','focus':True}], 'figures':ids, 'pages':[1], 'equations':[]}]})
         if 'items' not in props:
             return response(report(paper))
         catalog = json.loads(messages[0]['content'].split('本批目录：')[1].split('\n对应原文')[0])
@@ -159,7 +159,7 @@ class FigureReading(unittest.TestCase):
             r, figs=reading.build(p,'overview',config,lambda _:None,'test',service.report_schema,service.validate_report)
         self.assertEqual(r['image_count'],9)
         self.assertEqual([s['key'] for s in r['sections']], ['abstract','motivation','method','experiments','conclusion','relevance'])
-        self.assertTrue(r['sections'][2]['blocks'])
+        self.assertEqual(r['sections'][2]['blocks'][0]['annotations'], [{'quote':'通过证据检验','kind':'method','focus':False}])
         self.assertEqual(len(r['sections'][2]['figures']),8)
         self.assertEqual(len(r['figure_coverage']),9)
         self.assertEqual(len(figs),8)

@@ -157,6 +157,7 @@ class DiscoveryWorkflow(unittest.TestCase):
     def test_import_consumes_favorite_only_after_success(self):
         from test_core import pdf
         item = {'id': '2109.00001', 'kind': 'paper', 'title': 'Verified Paper Title', 'source_url': 'https://arxiv.org/abs/2109.00001', 'published': '2021-09-01T00:00:00Z', 'abstract': 'Verified source abstract', 'authors': ['Example Author']}
+        item['reason'] = '比较方法在相同输入条件下的差异'
         favorite = store.save('favorite', {'id': collections.key(item), 'paper': item, 'created_at': 'now', 'archived': False})
         with patch('paperpilot.discovery.download', side_effect=ValueError('下载失败')):
             failed = self.wait(service.import_paper(favorite_id=favorite['id']))
@@ -173,6 +174,16 @@ class DiscoveryWorkflow(unittest.TestCase):
         self.assertEqual(paper['original_title'], item['title'])
         self.assertEqual(paper['abstract'], item['abstract'])
         self.assertEqual(paper['authors'], item['authors'])
+        self.assertNotIn('recommendation_reason', paper)
+        self.assertFalse(paper.get('ai_recommended'))
+        paper['recommendation_reason'] = '我的修改'
+        store.save('paper', paper)
+        store.save('model_recommendation', {'id':'run','items':[item]})
+        reference = {'origin':'model-recommendation','run_id':'run','paper_id':item['id']}
+        with patch('paperpilot.discovery.download', return_value=(pdf(), 'paper.pdf', item['source_url'])):
+            again = self.wait(service.import_paper(item['source_url'], recommendation=reference))
+        self.assertEqual(again['status'], 'completed', again.get('error'))
+        self.assertEqual(store.get('paper', paper['id'])['recommendation_reason'], '我的修改')
         self.assertIsNone(paper['report'])
         self.assertTrue((store.DATA/'papers'/paper['id']/'source.pdf').exists())
 

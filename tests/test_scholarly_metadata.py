@@ -4,6 +4,10 @@ from unittest.mock import patch
 from paperpilot import scholarly_metadata as m
 
 class ScholarlyMetadata(unittest.TestCase):
+ def test_title_match_accepts_subscripts_and_preserves_version_numbers(self):
+  self.assertEqual(m.title_key("π_{0.5}: Example"),m.title_key("π₀.₅: Example"))
+  self.assertNotEqual(m.title_key("π05: Example"),m.title_key("π0.5: Example"))
+
  def test_venue_requires_explicit_publication_not_submission(self):
   paper={'source_url':'https://arxiv.org/abs/2610.12978'}
   info={'original_title':'Paper Title','authors':[{'name':'Zihao Pan'}]}

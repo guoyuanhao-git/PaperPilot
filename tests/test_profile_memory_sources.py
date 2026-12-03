@@ -73,6 +73,18 @@ class ProfileMemorySources(unittest.TestCase):
         with self.assertRaises(ValueError):
             user_profile.save({'mainline': '长' * 101})
 
+    def test_mainline_planning_months(self):
+        lines = [{'title': '跨年', 'start_month': '2026-12', 'end_month': '2027-02'},
+                 {'title': '待定', 'end_month': '2027-04'}, {'title': '开放'}]
+        user_profile.save_research({'mainlines': lines})
+        self.assertEqual(user_profile.get()['mainlines'][0]['end_month'], '2027-02')
+        self.assertIn('预计开始：2026-12', user_profile.context())
+        self.assertNotIn('2026-12', user_profile.mainline_context())
+        for invalid in ['2026-02', '2027-13', '26.02']:
+            with self.assertRaises(ValueError):
+                user_profile.save_research({'mainlines': [{**lines[0], 'end_month': invalid}]})
+        self.assertEqual(user_profile.get()['mainlines'][0]['end_month'], '2027-02')
+
     def test_multiple_mainlines_legacy_preservation_limits_and_context(self):
         legacy = user_profile.save({'mainline': '原有主线', 'mainline_detail': '原有补充'})
         self.assertEqual(legacy['mainlines'], [{'title': '原有主线', 'detail': '原有补充'}])

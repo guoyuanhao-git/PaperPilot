@@ -5,7 +5,7 @@ import re
 import time
 import uuid
 import urllib.request
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 from . import store
@@ -45,7 +45,7 @@ def catalog():
     value = fetch('/data/catalog.json')
     if not isinstance(value, dict) or value.get('version') != 1 or not isinstance(value.get('papers'), list):
         raise ValueError('日报目录格式无效')
-    return value['papers']
+    return value
 
 
 def paper_id(value):
@@ -83,7 +83,7 @@ def save_listing(value):
 def preview(ident):
     ident = paper_id(ident)
     try:
-        raw = next((row for row in catalog() if paper_id(row.get('id')) == ident), None)
+        raw = next((row for row in catalog()['papers'] if paper_id(row.get('id')) == ident), None)
         if raw is None:
             raise ValueError('日报中未找到该论文')
         item = normalize(raw)
@@ -95,29 +95,71 @@ def preview(ident):
     return save_listing(value)
 
 
-def listing(day=None):
+def popular_items(rows, today, days):
+    first = (today - timedelta(days=days - 1)).isoformat()
+    last = today.isoformat()
+    eligible = []
+    for row in rows:
+        if not any(first <= day <= last for day in row.get('hf_dates', [])):
+            continue
+        downloads = row.get('downloads') or {}
+        if not (row.get('summary') and (row.get('slides') or row.get('slide_count', 0) > 0)
+                and downloads.get('pdf') and downloads.get('pptx')):
+            continue
+        eligible.append(row)
+    eligible.sort(key=lambda row: (-(row.get('likes') or 0), row['id']))
+    items, seen = [], set()
+    for row in eligible:
+        item = normalize(row)
+        if item['id'] in seen:
+            continue
+        seen.add(item['id'])
+        items.append({**item, 'rank': len(items) + 1, 'likes': row.get('likes') or 0})
+        if len(items) == 12:
+            break
+    return items
+
+
+def listing(day=None, *, days=None):
     today = datetime.now(ZoneInfo('Asia/Shanghai')).date()
-    day = day or today.isoformat()
-    if not isinstance(day, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
-        raise ValueError('日期格式无效')
-    if date.fromisoformat(day) > today:
-        raise ValueError('不能读取未来日期')
-    previous = next((r for r in store.all_objects('embodied_listing') if r.get('day') == day and r.get('base_url') == base_url()), None)
+    if days is not None:
+        if str(days) not in ('7', '30') or day is not None:
+            raise ValueError('热门论文支持近 7 天或近 30 天')
+        query = {'days': int(days)}
+    else:
+        day = day or today.isoformat()
+        if not isinstance(day, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+            raise ValueError('日期格式无效')
+        if date.fromisoformat(day) > today:
+            raise ValueError('不能读取未来日期')
+        query = {'day': day}
+    previous = next((r for r in store.all_objects('embodied_listing')
+                     if r.get('base_url') == base_url() and all(r.get(k) == v for k, v in query.items())), None)
     if previous and time.time() - previous.get('fetched_at', 0) < 300:
-        return previous
+        if days is None or previous['as_of'] == datetime.now(ZoneInfo(previous['timezone'])).date().isoformat():
+            return previous
     try:
-        rows = catalog()
-        items, seen = [], set()
-        for row in rows:
-            if day not in (row.get('hf_dates') or []):
-                continue
-            item = normalize(row)
-            if item['id'] not in seen:
-                items.append(item); seen.add(item['id'])
-        value = {'id': uuid.uuid4().hex, 'day': day, 'items': items, 'base_url': base_url(),
+        data = catalog()
+        if days is not None:
+            zone = data.get('timezone') or 'Asia/Shanghai'
+            today = datetime.now(ZoneInfo(zone)).date()
+            items = popular_items(data['papers'], today, query['days'])
+            query.update(as_of=today.isoformat(), timezone=zone)
+        else:
+            items, seen = [], set()
+            for row in data['papers']:
+                if day not in (row.get('hf_dates') or []):
+                    continue
+                item = normalize(row)
+                if item['id'] not in seen:
+                    items.append(item)
+                    seen.add(item['id'])
+        value = {'id': uuid.uuid4().hex, **query, 'items': items, 'base_url': base_url(),
                  'fetched_at': time.time(), 'home': links()['home']}
         return save_listing(value)
     except Exception as exc:
         if previous:
-            return {**previous, 'stale': True, 'error': '具身日报暂时无法连接，显示上次内容'}
+            message = ('具身日报暂时无法连接，显示截至 ' + previous['as_of'] + ' 的榜单'
+                       if days is not None else '具身日报暂时无法连接，显示上次内容')
+            return {**previous, 'stale': True, 'error': message}
         raise ValueError('具身日报暂时无法连接，请稍后重试或打开网站') from exc

@@ -30,12 +30,22 @@
   if(current.trim())result.push(current.trim());return result;
  }
  function highlights(s){return (s.highlights||[]).filter(h=>typeof h==='string'&&s.paragraphs.some(p=>p.includes(h))).slice(0,3)}
+ const markLabels={claim:'主张',method:'方法',evidence:'证据',limit:'边界'};
  function marked(text,terms){
   let at=0,out='';while(at<text.length){
    let found=null;
-   for(const term of terms){const pos=text.indexOf(term,at);if(pos>=0&&(!found||pos<found.pos||pos===found.pos&&term.length>found.term.length))found={pos,term}}
+   for(const item of terms){
+    const term=typeof item==='string'?item:item?.quote;
+    if(!term||typeof term!=='string')continue;
+    const pos=text.indexOf(term,at);
+    if(pos>=0&&(!found||pos<found.pos||pos===found.pos&&term.length>found.term.length))found={pos,term,item};
+   }
    if(!found){out+=escape(text.slice(at));break}
-   out+=escape(text.slice(at,found.pos))+'<mark>'+escape(found.term)+'</mark>';at=found.pos+found.term.length;
+   const {item,term}=found;
+   const label=Object.hasOwn(markLabels,item.kind)?markLabels[item.kind]:'';
+   const badge=label?(item.focus===true?'★ ':'')+label:'';
+   const attrs=label?` class="reading-mark mark-${item.kind}" data-label="${badge}" aria-description="${label}${item.focus===true?'，对应研究关注点':''}"`:'';
+   out+=escape(text.slice(at,found.pos))+'<mark'+attrs+'>'+escape(term)+'</mark>';at=found.pos+found.term.length;
   }return out;
  }
  // Only explicit math is interpreted in prose. Legacy equation notes may also
@@ -49,28 +59,47 @@
   }
   return symbols;
  }
- function inline(value,formula,terms=[],symbols=new Map()){
+ function renderInline(value,formula,plain){
   const text=String(value??'');
   const render=(latex,display=false)=>{
    try{return formula?formula(latex,display):root.katex?root.katex.renderToString(latex,{throwOnError:false,displayMode:display,trust:false}):escape(latex)}catch{return escape(latex)}
   };
-  const plain=value=>{
-   if(!symbols.size)return marked(value,terms);
-   const pattern=new RegExp('(?<![A-Za-z0-9_\\\\])('+[...symbols.keys()].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z0-9_])','g');
-   let out='',at=0;
-   for(const m of value.matchAll(pattern)){out+=marked(value.slice(at,m.index),terms)+render(symbols.get(m[0]));at=m.index+m[0].length}
-   return out+marked(value.slice(at),terms);
-  };
   const pattern=/`[^`\n]+`|https?:\/\/[^\s<>]+|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|(?<![\\$])\$(?!\$)[^$\n]+?\$(?!\$)|\\\([^\n]*?\\\)/g;
   let out='',at=0;
   for(const m of text.matchAll(pattern)){
-   out+=plain(text.slice(at,m.index));const token=m[0];
+   out+=plain(text.slice(at,m.index),render);const token=m[0];
    if(token.startsWith('`'))out+='<code>'+escape(token.slice(1,-1))+'</code>';
    else if(/^https?:/.test(token))out+=escape(token);
    else{const display=token.startsWith('$$')||token.startsWith('\\['),width=token.startsWith('$')&&!display?1:2;out+=render(token.slice(width,-width),display)}
    at=m.index+token.length;
   }
-  return out+plain(text.slice(at));
+  return out+plain(text.slice(at),render);
+ }
+ function inline(value,formula,terms=[],symbols=new Map()){
+  return renderInline(value,formula,(value,render)=>{
+   if(!symbols.size)return marked(value,terms);
+   const pattern=new RegExp('(?<![A-Za-z0-9_\\\\])('+[...symbols.keys()].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z0-9_])','g');
+   let out='',at=0;
+   for(const m of value.matchAll(pattern)){out+=marked(value.slice(at,m.index),terms)+render(symbols.get(m[0]));at=m.index+m[0].length}
+   return out+marked(value.slice(at),terms);
+  });
+ }
+ // Some catalogues retain the script braces but omit math delimiters and the
+ // backslash on Greek names. Only infer math when the script is explicit.
+ const greekNames=new Set('alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi omicron pi varpi rho varrho sigma varsigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega'.split(' '));
+ function metadataInline(value,formula){
+  return renderInline(value,formula,(text,render)=>{
+   const scripts=/(?<![A-Za-z0-9_\\])(\\?[A-Za-z]+|[Α-Ωα-ω])((?:[_^]\{[A-Za-z0-9.+-]+\})+)(?![A-Za-z0-9_])/g;
+   let out='',at=0;
+   for(const match of text.matchAll(scripts)){
+    const base=match[1],name=base.replace(/^\\/,'');
+    if(!greekNames.has(name)&&base.length!==1)continue;
+    const latex=(greekNames.has(name)?'\\'+name:base)+match[2];
+    out+=escape(text.slice(at,match.index))+render(latex);
+    at=match.index+match[0].length;
+   }
+   return out+escape(text.slice(at));
+  });
  }
  function equationNoteHTML(e,mode,formula){
   return equationNotes(e,mode).map(t=>'<p>'+inline(references(t),formula,[],equationSymbols(e.latex))+'</p>').join('');
@@ -99,8 +128,8 @@
    if(interactive&&p.startsWith('作者：'))html=html.replace(/^作者：/,'<button type="button" class="metadata-action" data-citation-role="first" title="填写第一作者引用量" aria-label="作者：填写第一作者引用量">作者</button>：').replace('　通讯：','　<button type="button" class="metadata-action" data-citation-role="corresponding" title="填写通讯作者引用量" aria-label="通讯：填写通讯作者引用量">通讯</button>：');
    return '<p>'+html+'</p>';
   }).join('');
-  if(s.key==='abstract')return `<div class="abstract-box">${s.paragraphs.map(p=>`<p>${inline(references(p),formula)}</p>`).join('')}</div>`;
-  const terms=highlights(s).map(references);
+  if(s.key==='abstract')return `<div class="abstract-box">${s.paragraphs.map(p=>`<p>${metadataInline(references(p),formula)}</p>`).join('')}</div>`;
+  const terms=s.annotations?.length?s.annotations.map(m=>({...m,quote:references(m.quote)})):highlights(s).map(references);
   // Keep math-bearing paragraphs intact so punctuation/newlines inside LaTeX
   // cannot split a delimiter pair before rendering.
   return s.paragraphs.flatMap(p=>/\$|\\[([]/.test(p)?[references(p)]:chunks(references(p))).map(p=>`<p>${inline(p,formula,terms)}</p>`).join('');
@@ -120,6 +149,6 @@
   const blocks=s.blocks||[s];
   return blocks.map(b=>(b.figure_first||s.blocks?(b.figures||[]).map(figure).join(''):'')+sectionBody(b,false,formula)+(b.equations||[]).map(equation).join('')+(!b.figure_first&&!s.blocks?(b.figures||[]).map(figure).join(''):'')).join('');
  }
- const api={translationText,figureWidth,inline,equationSymbols,equationNoteHTML,equationNotes,sections,paperSection,references,label,sectionContent,escape,theme,chunks,highlights,marked,sectionBody,caption};
+ const api={translationText,figureWidth,inline,metadataInline,equationSymbols,equationNoteHTML,equationNotes,sections,paperSection,references,label,sectionContent,escape,theme,chunks,highlights,marked,sectionBody,caption};
  if(typeof module!=='undefined')module.exports=api;else root.ReportView=api;
 })(globalThis);

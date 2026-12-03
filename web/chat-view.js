@@ -18,12 +18,12 @@
   if(cells.at(-1)===''&&source.endsWith('|'))cells.pop();
   return cells;
  }
- function render(text,formula=(s)=>esc(s)){
+ function render(text,formula=(s)=>esc(s),plain=esc){
   function inline(value){
    const pattern=/(`[^`\n]+`|\*\*(?:(?!\*\*)[^\n])+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\$[^$\n]+\$|\\\([^\n]*?\\\))/g;
    let out='',at=0;
    for(const m of value.matchAll(pattern)){
-    out+=esc(value.slice(at,m.index));const t=m[0];
+    out+=plain(value.slice(at,m.index));const t=m[0];
     if(t.startsWith('`'))out+='<code>'+esc(t.slice(1,-1))+'</code>';
     // Bold text may contain math or code; render its inline contents, not raw LaTeX.
     else if(t.startsWith('**'))out+='<strong>'+inline(t.slice(2,-2))+'</strong>';
@@ -31,7 +31,7 @@
     else out+=formula(t.startsWith('$')?t.slice(1,-1):t.slice(2,-2),false);
     at=m.index+t.length;
    }
-   return out+esc(value.slice(at));
+   return out+plain(value.slice(at));
   }
   const lines=String(text).replace(/\r\n?/g,'\n').split('\n');let out='',i=0;
   const cells=tableCells;

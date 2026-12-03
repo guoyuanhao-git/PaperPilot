@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 import test_core
 from paperpilot import documents, store, translation, service
+from paperpilot.paper_info import extract as extract_identity
 
 class Translation(unittest.TestCase):
     def setUp(self):
@@ -48,6 +49,21 @@ class Translation(unittest.TestCase):
         paper=documents.ingest(test_core.pdf(),'fixture.pdf')
         paper['pdf_released']=True
         with self.assertRaises(ValueError):translation.source(paper)
+
+    def test_translation_uses_imported_title_even_when_pdf_text_differs(self):
+        paper = documents.ingest(test_core.pdf(), 'fixture.pdf')
+        paper['original_title'] = 'π_{0.5}: Imported title'
+        store.save('paper', paper)
+        result = {'value': {'authors': [], 'overview': '概览', 'terminology': '', 'constraints': '',
+                            'translation': '正文译文', 'omitted': '', 'warning': '', 'caption': '图注'},
+                  'model': 'test', 'provider': 'test', 'usage': {}}
+        with patch('paperpilot.paper_info.extract', side_effect=extract_identity), patch(
+                'paperpilot.providers.generate', return_value=result):
+            job = self.wait_job(service.analyze(paper['id'], 'translation'))
+        self.assertEqual(job['status'], 'completed', job.get('error'))
+        saved = store.get('paper', paper['id'])
+        self.assertEqual(saved['translation']['sections'][0]['translation'], '正文译文')
+        self.assertEqual(saved['paper_info']['original_title'], paper['original_title'])
 
     def test_translated_figures_survive_pdf_release_and_report_deletion(self):
         from paperpilot import paper_storage, image_cache
@@ -118,7 +134,9 @@ class Translation(unittest.TestCase):
                     if 'overview' in schema['properties']:
                         return json.dumps({'overview':'全文结构','terminology':'术语表','constraints':'不增补'})
                     value=({'caption':'Figure 1. 图注译文'} if 'caption' in schema['properties'] else
-                           {'translation':'忠实译文 $x_i$','omitted':'图内文字','warning':''})
+                           {'translation':'忠实译文 $x_i$','omitted':'图内文字','warning':'','annotations':[
+                               {'quote':'忠实译文','kind':'method','focus':True},
+                               {'quote':'无依据的文字','kind':'claim','focus':False}]})
                     return json.dumps(value,ensure_ascii=False)
                 def cli(cmd,**kwargs):
                     schema=json.loads(Path(cmd[cmd.index('--output-schema')+1]).read_text())
@@ -142,6 +160,7 @@ class Translation(unittest.TestCase):
                     self.assertEqual(job['status'],'completed',job.get('error'))
                     previous=store.get('paper',paper['id'])['translation']
                     self.assertEqual(previous['sections'][0]['translation'],'忠实译文 $x_i$')
+                    self.assertEqual(previous['annotations']['sections'], [[{'quote':'忠实译文','kind':'method','focus':False}]])
                     self.assertEqual(previous['figures'][0]['caption_zh'],'Figure 1. 图注译文')
                     if provider == 'codex':
                         self.assertIn({'caption'},stages)
@@ -164,6 +183,61 @@ class Translation(unittest.TestCase):
         self.assertNotIn('An abstract',chunks[0]['text'])
         self.assertNotIn('Not body',chunks[0]['text'])
         self.assertEqual(chunks[0]['pages'],[1,2])
+
+    def test_existing_two_column_pdf_read_in_column_order(self):
+        import io
+        from reportlab.pdfgen.canvas import Canvas
+        stream = io.BytesIO()
+        canvas = Canvas(stream, pagesize=(600, 800))
+        for x, lines in [(40, ['1. Introduction', 'The policy follows instructions',
+                               'while remaining within reach.']),
+                         (310, ['2. Related Work', 'Earlier work uses different data.',
+                                'The last sentence is here.'])]:
+            for row, line in enumerate(lines):
+                canvas.drawString(x, 700 - 15 * row, line)
+        canvas.save()
+        paper = documents.ingest(stream.getvalue(), 'columns.pdf')
+        old = translation.cached_pages(paper)[0]['text']
+        self.assertLess(old.index('Related Work'), old.index('while remaining'))
+        text = ' '.join(translation.source(paper)[0]['text'].split())
+        self.assertIn('instructions while remaining within reach. 2. Related Work', text)
+
+    def test_ellipsis_retranslation_is_bounded_and_preserves_previous_version(self):
+        paper = documents.ingest(test_core.pdf(), 'fixture.pdf')
+        calls = []
+        def response(config, system, messages, *, schema, **kwargs):
+            fields = schema['properties']
+            if 'overview' in fields:
+                value = dict(overview='全文', terminology='', constraints='')
+            elif 'caption' in fields:
+                value = dict(caption='测试图注')
+            else:
+                calls.append('repair' if 'ellipsis_quotes' in fields else 'initial')
+                value = dict(translation='同时保持……', omitted='', warning='')
+                if 'ellipsis_quotes' in fields:
+                    self.assertIn('Method: train a velocity field.', messages[0]['content'])
+                    value.update(translation=replacement, ellipsis_quotes=[])
+            return dict(value=value, provider='test', model='test', usage={})
+
+        with patch('paperpilot.providers.generate', side_effect=response):
+            replacement = '同时保持原文所述的约束。'
+            job = self.wait_job(service.analyze(paper['id'], 'translation'))
+            self.assertEqual(job['status'], 'completed', job.get('error'))
+            previous = store.get('paper', paper['id'])['translation']
+            self.assertEqual(previous['sections'][0]['translation'], replacement)
+            replacement = '……该工作使用了不同的数据。'
+            job = self.wait_job(service.analyze(paper['id'], 'translation'))
+            self.assertEqual(job['status'], 'failed')
+            self.assertIn('完整性', job['error'])
+            self.assertEqual(store.get('paper', paper['id'])['translation'], previous)
+        self.assertEqual(calls, ['initial', 'repair', 'initial', 'repair'])
+
+    def test_ellipsis_in_source_quote_and_math(self):
+        supported = translation.supported_ellipses
+        self.assertTrue(supported('他说“稍等……”', 'He said “Wait...”', ['Wait...']))
+        self.assertTrue(supported('序列 $1, ..., n$。', 'a sequence', []))
+        self.assertFalse(supported('同时保持……', 'Only a complete sentence.', ['while...']))
+        self.assertFalse(supported('……第一句。\n第二句……', 'Wait...', ['Wait...', 'Wait...']))
 
     def test_shared_abstract_and_identity_reused_without_model(self):
         from paperpilot import paper_abstracts, report_cache

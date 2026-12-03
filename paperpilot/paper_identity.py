@@ -1,7 +1,7 @@
 """User-visible identity: verified month and an editable, unique short title."""
 import re
 import unicodedata
-from . import publication, store
+from . import paper_info, publication, store
 
 
 def short_title(value):
@@ -34,7 +34,7 @@ def validate(paper, required=False):
 def infer(paper):
     if paper.get('short_title') or paper.get('short_title_source') == 'manual':
         return paper
-    title = (paper.get('report') or {}).get('paper_info', {}).get('original_title') or paper.get('original_title') or paper.get('title', '')
+    title = paper_info.library_title(paper)
     # A subtitle separator is reliable; do not invent acronyms for long full titles.
     prefix = re.split(r'[:：]', title, maxsplit=1)[0].strip()
     if len(prefix) <= 60 and (prefix != title or len(prefix.split()) <= 6):

@@ -263,7 +263,7 @@ def report_schema(figures):
     figure = {'type': 'string', 'enum': [f['id'] for f in figures]} if figures else string
     section = obj({'key': string, 'title': string, 'paragraphs': array(string), 'highlights': array(string), 'pages': array({'type': 'integer'}),
                    'figures': array(figure), 'equations': array(obj({'latex': string, 'meaning': string, 'implementation': string}))})
-    return obj({'title': string, 'summary': string, 'sections': array(section), 'figure_captions': array(obj({'id': figure, 'caption': string}))})
+    return obj({'summary': string, 'sections': array(section), 'figure_captions': array(obj({'id': figure, 'caption': string}))})
 
 
 def analyze(ident, mode, figure_scope='all', outline=None):
@@ -489,11 +489,18 @@ def schedule_tick():
     conferences.tick()
 
 
-def import_paper(url=None, favorite_id=None):
+def import_paper(url=None, favorite_id=None, recommendation=None):
     from . import collections
     favorite = store.get('favorite', favorite_id) if favorite_id else None
     if favorite:
         url = favorite['paper'].get('paper_url') or favorite['paper'].get('source_url')
+    candidate = {}
+    if recommendation:
+        if not isinstance(recommendation, dict) or recommendation.get('origin') not in ('model-recommendation', 'discovery', 'hf-listing'):
+            raise ValueError('推荐来源无效')
+        candidate = collections.resolve(recommendation['origin'], recommendation.get('run_id', ''), recommendation.get('paper_id', ''))
+        if not candidate or (candidate.get('paper_url') or candidate.get('source_url')) != url:
+            raise ValueError('推荐记录已更新，请刷新后重试')
     url = discovery.import_url(url)
     def work(progress):
         progress('下载 arXiv 原文 PDF')
@@ -502,10 +509,11 @@ def import_paper(url=None, favorite_id=None):
         paper = documents.ingest(data, name, source)
         from . import news_metadata
         source_metadata = dict(favorite['paper']) if favorite else {}
+        source_metadata.update(candidate)
         if news_metadata.unresolved(source_metadata):
             progress('核对论文标题与发表年月')
-            candidate = {'id': source, 'paper_url': source, 'title': ''}
-            source_metadata = news_metadata.enrich([candidate])[0]
+            lookup = {'id': source, 'paper_url': source, 'title': ''}
+            source_metadata.update(news_metadata.enrich([lookup])[0])
         with SAVE_LOCK:
             paper = store.get('paper', paper['id'])
             if not paper.get('source_url'):

@@ -97,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.response(conferences.current())
             if path == '/api/embodied-daily':
                 query = urllib.parse.parse_qs(parsed.query)
-                return self.response(embodied_daily.listing(query.get('date', [None])[0]))
+                return self.response(embodied_daily.listing(query.get('date', [None])[0], days=query.get('days', [None])[0]))
             if path == '/api/embodied-paper':
                 query = urllib.parse.parse_qs(parsed.query)
                 return self.response(embodied_daily.preview(query.get('id', [''])[0]))
@@ -261,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/paper-download':
                 return self.response(historical.download(body['id']))
             if path == '/api/import':
-                return self.response(service.import_paper(body.get('url'), body.get('favorite_id')))
+                return self.response(service.import_paper(body.get('url'), body.get('favorite_id'), body.get('recommendation')))
             if path == '/api/style-samples':
                 items = style_samples.change(body['id'], body.get('action'), body.get('enabled'))
                 style_cache.start()
@@ -368,6 +368,34 @@ class Handler(BaseHTTPRequestHandler):
                     if 'reading_outline' in body or 'paper_type' in body:
                         from . import paper_types
                         paper_types.update(p, body)
+                    if 'ai_recommended' in body:
+                        if type(body['ai_recommended']) is not bool:
+                            raise ValueError('AI 推荐标记无效')
+                        p['ai_recommended'] = body['ai_recommended']
+                    if 'reading_category' in body:
+                        if body['reading_category'] not in ('', '必读', '扩展'):
+                            raise ValueError('阅读分类无效')
+                        p['reading_category'] = body['reading_category']
+                    if 'reading_focus' in body:
+                        text = body['reading_focus']
+                        if not isinstance(text, str) or len(text) > 4000:
+                            raise ValueError('阅读关注点合计最多 4000 字')
+                        if text.strip() != p.get('reading_focus'):
+                            p.pop('reading_focus_items', None)
+                        p['reading_focus'] = text.strip()
+                    if 'reading_focus_items' in body:
+                        items = body['reading_focus_items']
+                        if not isinstance(items, list) or any(
+                            not isinstance(item, dict) or not isinstance(item.get('text'), str)
+                            or type(item.get('done')) is not bool for item in items
+                        ):
+                            raise ValueError('阅读关注点格式无效')
+                        points = [{'text': item['text'].strip(), 'done': item['done']}
+                                  for item in items if item['text'].strip()]
+                        text = '\n'.join(item['text'] for item in points)
+                        if len(text) > 4000:
+                            raise ValueError('阅读关注点合计最多 4000 字')
+                        p.update(reading_focus_items=points, reading_focus=text)
                     if 'notes' in body:
                         if not isinstance(body['notes'], str) or len(body['notes']) > 20000:
                             raise ValueError('个人思考最多 20000 字符')
@@ -432,6 +460,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.response(documents.remove_figure(body['id'], body.get('figure_id'), body.get('expected')))
             if path == '/api/captions':
                 return self.response(service.translate_captions(body['id']))
+            if path == '/api/translation-marks':
+                from . import translation_marks
+                return self.response(translation_marks.start(body['id'], body.get('version', '')))
             if path == '/api/analyze':
                 return self.response(service.analyze(body['id'], body.get('mode', 'overview'), body.get('figure_scope', 'all'), body.get('reading_outline')))
             if path == '/api/analysis-cancel':

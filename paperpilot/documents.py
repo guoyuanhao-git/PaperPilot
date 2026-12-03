@@ -353,7 +353,7 @@ def ingest(data, filename, source_url='', is_reference=False, target_id=None, ma
     except ValueError:
         pass
     if previous:
-        for key in ('title', 'original_title', 'abstract', 'authors', 'publication_month', 'publication_date_source', 'short_title', 'short_title_source', 'notes', 'feedback', 'starred', 'liked', 'read_status', 'reading_completions', 'reading_session', 'reading_state_version', 'added_at', 'historical_import_at', 'messages', 'pdf_url', 'date_basis_url', 'import_input_title', 'metadata_source_kind', 'publication_precision'):
+        for key in ('title', 'original_title', 'abstract', 'authors', 'publication_month', 'publication_date_source', 'short_title', 'short_title_source', 'notes', 'recommendation_reason', 'ai_recommended', 'reading_category', 'reading_focus', 'reading_focus_items', 'feedback', 'starred', 'liked', 'read_status', 'reading_completions', 'reading_session', 'reading_state_version', 'added_at', 'historical_import_at', 'messages', 'pdf_url', 'date_basis_url', 'import_input_title', 'metadata_source_kind', 'publication_precision'):
             if key in previous:
                 paper[key] = previous[key]
         paper['metadata_only'] = False

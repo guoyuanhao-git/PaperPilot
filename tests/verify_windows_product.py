@@ -85,13 +85,59 @@ const {chromium}=require('playwright');
  try{
   await page.goto(process.env.TEST_URL,{waitUntil:'networkidle'});
   await page.locator('[data-paper]').first().click();
+  for(const selector of ['.pagehead h1','.shared-paper-header .abstract-box','.shared-paper-header .source-caption']){
+   if(await page.locator(selector+' .katex msub').count()!==1)throw Error('Missing typeset subscript in '+selector);
+  }
   if(await page.locator('[data-reader-tab]').count()!==2)throw Error('Missing peer reading tabs');
   if(await page.locator('.shared-paper-header .source-caption').count()!==1)throw Error('Original abstract outside shared header');
   await page.locator('[data-reader-tab="translation"]').click();
   if(!await page.locator('#reader-content-translation').isVisible()||await page.locator('#reader-content-report').isVisible())throw Error('Reading contents stacked');
   if(await page.locator('.body-translation.panel, details.body-translation').count())throw Error('Translation still nested in a card');
+  const marksToggle=page.getByRole('button',{name:'AI 标注',exact:true});
+  const prose=page.locator('[data-translation-prose]').first();
+  const originalText=await prose.textContent();
+  const claimMark=prose.locator('.mark-claim').first();
+  if(await marksToggle.getAttribute('aria-pressed')!=='true'||!await claimMark.isVisible())throw Error('Precomputed annotations missing');
+  const bg=()=>claimMark.evaluate(m=>getComputedStyle(m).backgroundColor);
+  const color=await bg();
+  if(process.env.TEST_ANNOTATION_SCREENSHOT){
+   const start=page.locator('.reader-content-tabs'),end=page.locator('[data-translation-prose]').last();
+   await start.scrollIntoViewIfNeeded();
+   const top=await start.boundingBox(),bottom=await end.boundingBox();
+   const scroll=await page.evaluate(()=>window.scrollY);
+   await page.screenshot({path:process.env.TEST_ANNOTATION_SCREENSHOT,clip:{x:top.x-12,y:scroll+top.y-8,width:top.width+24,height:bottom.y+bottom.height-top.y+20}});
+  }
+  await marksToggle.click();
+  if(await bg()===color||await prose.textContent()!==originalText)throw Error('Plain view changed content or retained ink');
+  await page.locator('[data-reader-tab="report"]').click();
+  if(await marksToggle.getAttribute('aria-pressed')!=='false')throw Error('Report should share annotation preference');
+  await page.locator('[data-reader-tab="translation"]').click();
+  await marksToggle.click();
+  if(await bg()!==color||await prose.textContent()!==originalText)throw Error('Annotations did not return');
+  console.log('TRANSLATION_ANNOTATION_TOGGLE_OK');
+  async function checkFigureViewer(mode, keyboard=false){
+   const preview=page.locator(`#reader-content-${mode} .figure-preview`).first();
+   const image=preview.locator('img'),expand=preview.locator('.figure-expand');
+   await image.scrollIntoViewIfNeeded();
+   await image.evaluate(img=>img.decode());
+   const y=await page.evaluate(()=>window.scrollY);
+   if(keyboard){await expand.focus();await expand.press('Enter')}else await image.dblclick();
+   const large=page.locator('#figure-viewer img');
+   await large.waitFor();await large.evaluate(img=>img.decode());
+   if(await large.getAttribute('src')!==await image.evaluate(img=>img.currentSrc))throw Error('Wrong figure snapshot');
+   const fit=await large.boundingBox();
+   await page.locator('#figure-viewer-zoom').click();
+   if((await large.boundingBox()).width<=fit.width)throw Error('Detail zoom failed');
+   await page.locator('#figure-viewer-zoom').click();
+   if(Math.abs((await large.boundingBox()).width-fit.width)>1)throw Error('Fit size not restored');
+   await page.keyboard.press('Escape');
+   await page.locator('#figure-viewer').waitFor({state:'hidden'});
+   if(Math.abs(await page.evaluate(()=>window.scrollY)-y)>3)throw Error('Preview lost reading position');
+  }
+  await checkFigureViewer('translation');
   await page.locator('[data-reader-tab="translation"]').press('ArrowLeft');
   if(!await page.locator('#reader-content-report').isVisible())throw Error('Keyboard tab switch failed');
+  await checkFigureViewer('report',true);
   console.log('PEER_READING_TABS_AND_SHARED_ABSTRACT_OK');
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
   await page.locator('#floating-paper-figures').waitFor({state:'visible'});
@@ -115,7 +161,8 @@ const {chromium}=require('playwright');
   await page.locator('#close-paper-figures').click();
   console.log('SAVE_RETURNS_TO_UPDATED_FIGURE_PICKER_OK');
   if(Math.abs(await page.evaluate(()=>window.scrollY)-readingY)>3)throw Error('Figure picker moved reading position');
-  await page.locator('.report-crop').first().click();
+  await page.locator('#reader-content-report .figure-preview').first().hover();
+  await page.locator('#reader-content-report .report-crop').first().click();
   await page.locator('#crop-dialog').waitFor();
   const directY=await page.evaluate(()=>window.scrollY);
   await page.locator('#crop-caption').fill('当前位置修改图注');
@@ -128,10 +175,72 @@ const {chromium}=require('playwright');
   await page.locator('#close-paper-figures').click();
   await page.locator('#close-paper-chat').click();
   console.log('IN_PLACE_FIGURE_PICKER_DIRECT_EDIT_AND_CHAT_LAYOUT_OK');
+  const marker=page.locator('#ai-recommended'),details=page.locator('#reading-focus-details');
+  const summary=details.locator('summary'),category=details.locator('#reading-category');
+  const expanded=()=>details.evaluate(el=>el.open);
+  async function mark(checked){
+   const response=page.waitForResponse(r=>r.url().endsWith('/api/paper-update')&&r.request().postDataJSON()?.ai_recommended===checked);
+   await marker.setChecked(checked);
+   if((await (await response).json()).ai_recommended!==checked)throw Error('AI recommendation flag not saved');
+   await page.waitForFunction(()=>!document.querySelector('#ai-recommended').disabled);
+  }
+  if(await page.locator('#reading-reason').count()||await marker.isChecked()||await expanded())throw Error('Unexpected initial recommendation state');
+  const summaryBox=await summary.boundingBox();
+  await page.mouse.click(summaryBox.x+16,summaryBox.y+summaryBox.height/2);
+  if(await expanded())throw Error('Unmarked paper expanded');
+  await mark(true);
+  if(await expanded())throw Error('Checking recommendation opened the panel');
+  await summary.click();
+  if(await category.inputValue()!=='')throw Error('Unexpected default classification');
+  const categorySave=page.waitForResponse(r=>r.url().endsWith('/api/paper-update'));
+  await category.selectOption('必读');
+  if((await (await categorySave).json()).reading_category!=='必读')throw Error('Paper category not persisted');
+  const points=page.locator('#reading-focus .focus-point'),questions=points.locator('textarea');
+  if(await points.count()!==2||await questions.nth(0).inputValue()!=='已有问题')throw Error('Old numbered notes not restored');
+  await points.nth(0).locator('input').check();
+  await page.locator('#add-reading-focus').click();
+  await questions.nth(2).fill('核对比较条件');
+  await questions.nth(2).press('End');await questions.nth(2).press('Enter');
+  const longQuestion='在不同的实验条件下，对照组是否仍然可比？'.repeat(6);
+  await questions.nth(3).fill(longQuestion);
+  if(await questions.nth(3).evaluate(el=>el.clientHeight<60||el.scrollHeight>el.clientHeight+1))throw Error('Long question does not fit');
+  await points.nth(1).hover();await points.nth(1).locator('.focus-remove').click();
+  if(await points.count()!==3||await points.nth(1).locator('.focus-number').innerText()!=='2.')throw Error('Removal did not renumber questions');
+  const clueSave=page.waitForResponse(r=>r.url().endsWith('/api/paper-update'));
+  await page.locator('#save-reading-clue').click();
+  const stored=await (await clueSave).json();
+  if(stored.reading_category!=='必读'||stored.reading_focus_items.length!==3||!stored.reading_focus_items[0].done||stored.reading_focus_items[1].text!=='核对比较条件'||stored.reading_focus_items[2].done)throw Error('Reading clue not saved');
+  await page.reload({waitUntil:'networkidle'});
+  if(!await marker.isChecked()||await expanded())throw Error('Reopening paper should show checked, collapsed recommendation');
+  await summary.focus();await summary.press('Enter');
+  await mark(false);
+  if(await expanded()||await category.isVisible())throw Error('Unmarked panel still open');
+  await mark(true);
+  if(await expanded())throw Error('Rechecking expanded panel');
+  await summary.click();
+  if(await category.inputValue()!=='必读')throw Error('Unchecking deleted classification');
+  if(!await points.nth(0).locator('input').isChecked()||await questions.nth(2).inputValue()!==longQuestion)throw Error('Saved reading checklist lost');
+  console.log('READING_FOCUS_MIGRATE_EDIT_WRAP_CHECK_REOPEN_OK');
+  await page.locator('#open-paper-figures').click();
+  await page.locator('#picker-scope').selectOption('selected');
+  await page.locator('[data-figure]').first().waitFor();
+  const box=page.locator('[data-figure]').first();
+  const toggle=page.waitForResponse(r=>r.url().endsWith('/api/paper-update'));
+  await box.uncheck();
+  if(!(await (await toggle).json()).figures.some(f=>!f.selected))throw Error('Picker selection not saved');
+  await page.locator('#picker-add-figure').click();
+  await page.locator('#crop-caption').fill('新添加的示例图');
+  await page.locator('#save-crop').click();
+  await page.locator('#paper-figures-dialog').waitFor({state:'visible'});
+  const added=page.locator('.picker-row').filter({hasText:'新添加的示例图'});
+  await added.locator('[data-remove-figure]').click();
+  await page.locator('#confirm-remove-figure').click();
+  await added.waitFor({state:'detached'});
   const initialFigures=await page.locator('[data-remove-figure]').count();
+  await page.locator('#close-paper-figures').click();
   if(!initialFigures)throw Error('Missing removal control');
-  const figureId=await page.locator('[data-crop]').first().getAttribute('data-crop');
-  const cropButton=page.locator(`[data-crop="${figureId}"]`).first();
+  const figureId=await page.locator('#reader-content-report [data-crop]').first().getAttribute('data-crop');
+  const cropButton=page.locator(`#reader-content-report [data-crop="${figureId}"]`).first();
   async function saveCaption(expected,kind){
    const response=page.waitForResponse(r=>r.url().endsWith('/api/paper-update')&&r.request().method()==='POST');
    await page.locator('#save-crop').click();
@@ -143,7 +252,7 @@ const {chromium}=require('playwright');
    await page.locator('#crop-dialog').waitFor({state:'hidden'});
    return figure;
   }
-  await cropButton.click();await page.locator('#crop-mode-text').click();
+  await cropButton.locator("xpath=ancestor::figure").hover();await cropButton.click();await page.locator('#crop-mode-text').click();
   if(!(await page.locator('#crop-source-caption').inputValue()))throw Error('Existing source caption not prefilled');
   await page.route('**/api/crop-caption-translate',async route=>{
    const body=route.request().postDataJSON();
@@ -159,7 +268,7 @@ const {chromium}=require('playwright');
   await page.locator('#crop-caption').fill('手动填写的中文图注');
   let corrected=await saveCaption('figure 10: Corrected caption.','figure');
   if(corrected.caption_zh!=='手动填写的中文图注')throw Error('Manual Chinese lost');
-  await cropButton.click();await page.locator('#crop-mode-text').click();
+  await cropButton.locator("xpath=ancestor::figure").hover();await cropButton.click();await page.locator('#crop-mode-text').click();
   // Select actual PDF text to correct the now-wrong Figure 10 without translating.
   const captionLine=page.locator('#crop-text-layer span').filter({hasText:'Figure 1.'}).first();
   await captionLine.waitFor();
@@ -171,16 +280,17 @@ const {chromium}=require('playwright');
   if(!(await page.locator('#crop-caption-status').innerText()).includes('Figure 1'))throw Error('Selected label not detected');
   corrected=await saveCaption(original,'figure');
   if(corrected.caption_zh)throw Error('Old translation retained after changing source');
-  await cropButton.click();await page.locator('#crop-mode-text').click();
+  await cropButton.locator("xpath=ancestor::figure").hover();await cropButton.click();await page.locator('#crop-mode-text').click();
   await page.locator('#crop-caption').fill('用户新输入的表注');
   await page.locator('#crop-source-caption').fill('Table 4 Corrected table caption');
   corrected=await saveCaption('Table 4 Corrected table caption','table');
   if(corrected.caption_zh!=='用户新输入的表注')throw Error('New manual Chinese overwritten');
-  await cropButton.click();await page.locator('#crop-mode-text').click();
+  await cropButton.locator("xpath=ancestor::figure").hover();await cropButton.click();await page.locator('#crop-mode-text').click();
   await page.locator('#crop-source-caption').fill('Figure 99: Cancel this edit.');
   await page.locator('#cancel-crop').click();
-  if(!(await cropButton.locator('..').locator('..').innerText()).includes('Table 4'))throw Error('Cancel changed saved label');
+  if(!(await cropButton.locator('xpath=ancestor::figure').innerText()).includes('Table 4'))throw Error('Cancel changed saved label');
   console.log('CAPTION_SELECTION_RENUMBERS_WITHOUT_TRANSLATION_AND_PRESERVES_ID_OK');
+  await page.locator('#open-paper-figures').click();
   await page.locator('[data-remove-figure]').first().click();
   await page.locator('#cancel-storage-operation').click();
   if(await page.locator('[data-remove-figure]').count()!==initialFigures)throw Error('Cancel removed candidate');
@@ -189,6 +299,7 @@ const {chromium}=require('playwright');
   await page.locator('#paper-storage-dialog').waitFor({state:'hidden'});
   if(await page.locator('[data-remove-figure]').count()!==initialFigures-1)throw Error('Candidate remained');
   if(!await page.locator('[data-export="pdf"]').count())throw Error('Candidate removal lost report');
+  await page.locator('#close-paper-figures').click();
   console.log('FIGURE_REMOVAL_CANCEL_AND_REPORT_PRESERVATION_OK');
   await page.locator('.paper-more summary').click();
   await page.locator('[data-delete-report]').click();
@@ -212,7 +323,7 @@ const {chromium}=require('playwright');
   await page.locator('#done-batch-storage').click();
   await page.locator('[data-paper]').first().click();
   if(await page.locator('[data-export="pdf"]').count())throw Error('Report not removed');
-  if(await page.getByText('用于验证共享摘要仅显示一次。',{exact:true}).count()!==1)throw Error('Shared abstract duplicated or missing');
+  if(await page.locator('p').filter({hasText:'用于验证共享摘要仅显示一次。'}).count()!==1)throw Error('Shared abstract duplicated or missing');
   if(await page.getByText('先看懂这篇论文在解决什么',{exact:true}).count())throw Error('Empty report prompt shown over translation');
   if(await page.locator('[data-reader-tab]').count()!==1||!await page.locator('#reader-content-translation').isVisible())throw Error('Single translation tab not selected');
   const translatedImage=page.locator('.body-translation img').first();
@@ -237,6 +348,8 @@ const {chromium}=require('playwright');
   await page.locator('#done-batch-storage').click();
   await page.locator('[data-paper]').first().click();
   await page.getByText('原文已释放',{exact:true}).waitFor();
+  await checkFigureViewer('translation');
+  console.log('FIGURE_VIEWER_REPORT_TRANSLATION_RELEASE_SCROLL_AND_ZOOM_OK');
   if(errors.length)throw Error(JSON.stringify(errors));
   console.log('REPORT_DELETE_CANCEL_AND_BATCH_RELEASE_OK');
  }finally{await browser.close()}
@@ -270,10 +383,18 @@ def main():
                     paper = papers[0]
                     assert paper['page_count'] == 2
                     paper.update(paper_type='research', report={**report(paper), 'mode':'detailed', 'figures':paper['figures']})
-                    paper['abstract_record']={'original':'Synthetic abstract.', 'translation':'用于验证共享摘要仅显示一次。'}
+                    paper['reading_focus']='1.已有问题\n2.第二个问题'
+                    paper['original_title']='π_{0.5}: Synthetic Title'
+                    paper['abstract_record']={'original':r'Synthetic $\pi_{0}$ abstract.', 'translation':'用于验证共享摘要仅显示一次。pi_{0}'}
                     paper['translation']={'generated_at':'2026-11-21T00:00:00+00:00',
                         'extraction_note':'合成译文，仅用于验证界面。',
-                        'sections':[{'page':1,'translation':'测试正文 $x_i$。','figures':[f['id'] for f in paper['figures']]}],
+                        'annotations':{'version':2,'sections':[
+                            [{'quote':'规划频率可以随场景变化调整','kind':'claim','focus':False},
+                             {'quote':'比较相邻两帧的观测差异','kind':'method','focus':False}],
+                            [{'quote':'重复规划的次数减少','kind':'evidence','focus':False},
+                             {'quote':'物体突然移动时，沿用旧动作可能错过纠正时机','kind':'limit','focus':True}]]},
+                        'sections':[{'page':1,'translation':'## 动作复用与反馈控制\n机器人通常按固定频率重新规划。本文提出，规划频率可以随场景变化调整。\n\n控制器比较相邻两帧的观测差异，再决定继续执行当前动作，还是重新计算。'},
+                            {'page':2,'translation':'在静态场景的对照实验中，重复规划的次数减少，任务完成率保持稳定。\n\n物体突然移动时，沿用旧动作可能错过纠正时机。这个条件决定了何时需要重新观测。','figures':[f['id'] for f in paper['figures']]}],
                         'figures':[{**f,'caption_zh':'Figure 1. 合成测试图注'} for f in paper['figures']]}
                     store.save('paper', paper)
                     info=exports.export(paper['id'],'pdf',print)
@@ -281,7 +402,10 @@ def main():
                     path=documents.directory(paper['id'])/'exports'/info['filename']
                     assert len(PdfReader(path).pages)>0
                     print('REAL_PDF_EXPORT_OK',flush=True)
-                result = subprocess.run(['node', '-e', STORAGE_BROWSER], cwd=ROOT, env={**os.environ, 'TEST_URL':f'http://127.0.0.1:{server.server_port}', 'TEST_STORAGE_SCREENSHOT':os.environ.get('TEST_STORAGE_SCREENSHOT', str(Path(tmp)/'storage-preview.png'))}, capture_output=True, text=True, timeout=100)
+                with patch.object(providers, 'generate', side_effect=AssertionError('Unexpected annotation call')) as marks_model:
+                    result = subprocess.run(['node', '-e', STORAGE_BROWSER], cwd=ROOT, env={**os.environ, 'TEST_URL':f'http://127.0.0.1:{server.server_port}', 'TEST_STORAGE_SCREENSHOT':os.environ.get('TEST_STORAGE_SCREENSHOT', str(Path(tmp)/'storage-preview.png'))}, capture_output=True, text=True, timeout=100)
+                    assert marks_model.call_count == 0, 'Display toggles must never call a model'
+
                 print(result.stdout, flush=True)
                 if result.returncode:
                     raise RuntimeError(result.stderr)

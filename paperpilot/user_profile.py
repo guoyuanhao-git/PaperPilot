@@ -1,4 +1,5 @@
 """User-authored profile. Never inferred or overwritten by the assistant."""
+import re
 from . import store
 
 FIELDS = {
@@ -52,7 +53,7 @@ def validate(value):
         raise ValueError('最多同时填写三条研究主线')
     checked = []
     for i, line in enumerate(lines):
-        if not isinstance(line, dict) or set(line) - {'title', 'detail'}:
+        if not isinstance(line, dict) or set(line) - {'title', 'detail', 'start_month', 'end_month'}:
             raise ValueError('研究主线格式无效')
         row = {}
         for key, label, limit in [('title', '主线标题', 100), ('detail', '主线补充', 320)]:
@@ -60,6 +61,16 @@ def validate(value):
             if not isinstance(text, str) or len(text) > limit:
                 raise ValueError(f'第 {i+1} 条{label}最多 {limit} 字符')
             row[key] = text.strip()
+        for key in ('start_month', 'end_month'):
+            month = line.get(key, '')
+            if not isinstance(month, str) or (month and not re.fullmatch(r'(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])', month)):
+                raise ValueError(f'第 {i+1} 条主线的预计月份应为 YYYY-MM')
+            if month:
+                row[key] = month
+        if ('start_month' in row or 'end_month' in row) and not row['title']:
+            raise ValueError(f'请先填写第 {i+1} 条主线的标题')
+        if row.get('end_month') and row.get('start_month', '') > row['end_month']:
+            raise ValueError(f'第 {i+1} 条主线的结束月份不能早于开始月份')
         checked.append(row)
     # Old clients can still edit the first line without losing subsequent lines.
     if checked:
@@ -89,14 +100,23 @@ def context(value=None):
     value = get() if value is None else validate(value)
     sections = [f'{FIELDS[k][0]}：\n{v}' for k, v in value.items() if v and k in FIELDS and k not in ('display_name', 'gender', 'school', 'department', 'laboratory', 'mainline', 'mainline_detail', 'mainlines')]
     if value['mainlines']:
-        sections.append('当前研究主线（同时参考，不默认第一条优先）：\n' + mainline_context(value))
+        sections.append('当前研究主线（同时参考，不默认第一条优先）：\n' + mainline_context(value, include_plan=True))
     return '用户手动填写的资料（优先于推断；空白表示未知，不要沿用旧资料猜测）：\n' + ('\n\n'.join(sections) or '尚未填写，请根据本次问题回答，不假设其学历或研究领域。')
 
 
-def mainline_context(value=None):
+def mainline_context(value=None, *, include_plan=False):
     value = get() if value is None else value
-    return '\n\n'.join(f'主线 {i+1}：{line["title"] or "未填写标题"}' + (f'\n补充：{line["detail"]}' if line['detail'] else '')
-                        for i, line in enumerate(value['mainlines']))
+    sections = []
+    for i, line in enumerate(value['mainlines'], 1):
+        parts = [f'主线 {i}：{line["title"] or "未填写标题"}']
+        if line['detail']:
+            parts.append('补充：' + line['detail'])
+        if include_plan:
+            for key, label in [('start_month', '预计开始'), ('end_month', '预计结束')]:
+                if line.get(key):
+                    parts.append(f'{label}：{line[key]}')
+        sections.append('\n'.join(parts))
+    return '\n\n'.join(sections)
 
 
 def save_display(value):
