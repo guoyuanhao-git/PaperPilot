@@ -28,7 +28,7 @@ Two papers may both discuss *feedback*. One might use vision to detect a moving 
 
 The **field graph** organizes liked and favorite papers around your long-term interests. Its overview prioritizes favorites and key connections. Each **research thread** reuses that structure and adds relevant papers you have marked as read. Browsing a slide deck or saving a paper for later leaves it in your queue. You can follow a broad field without crowding your graph.
 
-Explore in 2D or 3D, search for a paper, or focus on its neighbors. Update incrementally after adding a paper or revising a note, or enable weekly updates.
+The graph opens in 2D. Search for a paper and focus on its neighbors, or switch to 3D to trace connections. Update incrementally after adding a paper or revising a note, or enable weekly updates.
 
 <a id="search"></a>
 ## Search with a title, a set of filters, or an unfinished idea
@@ -93,8 +93,6 @@ The conference board brings the nearest open **first-submission deadline** to th
 Click a conference name to compare **acceptance rates across its five most recent editions**. In the example below, CVPR 2026 accepted 4,089 of 16,092 submissions (**25.4%**). Select a year to check its figures and open the official source, or update all five editions at once.
 
 [![A historical conference board with CVPR’s five-edition acceptance trend, submission and acceptance counts, official sources, deadlines, and parallel ratings.](docs/assets/readme/conferences.png)](docs/assets/readme/conferences.png)
-
-<sub>Screenshots show the actual Chinese interface. The π₀.₅ examples use public-method excerpts from a generated report and translation, with staged discussion and notes; conference acceptance rates use the project’s collected official statistics, and other examples use demo data. No personal research profile is shown. Click any image for the full resolution. Conference dates are a historical snapshot.</sub>
 
 <a id="quick-start"></a>
 ## Get started
