@@ -58,25 +58,18 @@ The 7- and 30-day charts show up to 12 eligible papers ranked by cumulative Hugg
 
 The **translation** follows the authors’ argument in order and retains figures and tables with Chinese captions. The **reading report** offers an overview, a close reading, or a mathematical walkthrough. Research papers and surveys have distinct structures. Adjust the narrative sequence or supply a style example for mathematical explanations. Both documents are saved independently and share the same reader.
 
-[![Five labeled highlights in a Chinese translation, from the problem motivating action reuse to the conditions where it breaks down.](docs/assets/readme/annotations.png)](docs/assets/readme/annotations.png)
+In the [π₀.₅](https://arxiv.org/abs/2504.16054) example below, Figure 3 shows how the model is trained. The translation keeps the diagram, adds a Chinese caption, and highlights the relevant method in blue. On the right, the reader has inserted Figure 2 into **思考** (notes) to connect a kitchen task with questions about the policy. Notes support Markdown, tables, and LaTeX. Click an equation in the reader to copy its LaTeX into a note.
+
+[![A π₀.₅ illustrated translation beside notes: a model diagram on the left, a kitchen-task figure, questions, and an equation on the right.](docs/assets/readme/notes.png)](docs/assets/readme/notes.png)
 
 **Motivation** (yellow) identifies the problem that made the work worth doing. **Claim** (purple), **method** (blue), **evidence** (green), and **limitation** (coral) distinguish what the authors propose, how it works, what the experiments support, and where the result applies. A ★ flags relevance to your thread or saved question. Reports always show their annotations. Translations let you hide them. Select **补全 AI 标注** on an older report or translation to annotate the saved text.
 
 <a id="chat"></a>
 ### Ask follow-up questions alongside the paper
 
-Using [π₀.₅](https://arxiv.org/abs/2504.16054) as an example, read the decomposition into high-level subtasks and low-level actions, then ask: “Why not generate joint actions directly from the overall instruction?” Keep the report in view while discussing the method. The resizable chat pane supports tables and LaTeX. Stop a message sent too soon, edit it, and try again.
+Switch to the report on the same paper and ask “Why not generate joint actions directly from the overall instruction?” The passage stays in view while the chat compares the inputs and outputs of high- and low-level inference in a table. The chat pane is resizable and supports LaTeX. You can stop a reply, edit your question, and ask again.
 
 [![A π₀.₅ reading report alongside a discussion of high-level and low-level inference, with equations and a comparison table.](docs/assets/readme/reading.png)](docs/assets/readme/reading.png)
-
-Switch to **思考** (notes) to record judgments, open questions, and reproduction plans alongside the report. Notes support Markdown, tables, LaTeX, and paper-figure references, with a preview before saving. Click an equation to copy its LaTeX.
-
-<details>
-<summary><strong>See the π₀.₅ translation alongside reading notes</strong></summary>
-
-[![A π₀.₅ translation next to a notes preview with reading judgments, questions to check, and an equation.](docs/assets/readme/notes.png)](docs/assets/readme/notes.png)
-
-</details>
 
 Double-click a figure to inspect it, correct a crop or caption, or add a missing figure. Export the report with equations, figures, and annotations as a PDF. Open different papers in separate tabs while up to three generation jobs run concurrently. Further jobs queue, and a running generation can be stopped.
 
@@ -95,11 +88,13 @@ Papers, notes, graphs, and settings are stored separately for each local user. O
 <a id="calendar"></a>
 ## Find the next conference you can still submit to
 
-The conference board brings the nearest open **first-submission deadline** to the top. Separate abstract and full-paper dates let you see when missing registration rules out a new submission. Follow a conference series across editions, view deadlines in your time zone, and check the official source. CCF and TH-CPL ratings are shown side by side. Click a conference name to inspect main-conference acceptance rates for its five most recent editions. Check one year or update all five against official sources. Rates use submitted and accepted counts when both are available. Failed source access, insufficient evidence, or conflicts preserve earlier statistics and appear in the per-edition results.
+The conference board brings the nearest open **first-submission deadline** to the top. Separate abstract and full-paper dates let you see when missing registration rules out a new submission. Follow a conference series across editions, view deadlines in your time zone, and check the official source. CCF and TH-CPL ratings are shown side by side.
 
-[![A historical conference board with abstract and full-paper deadlines, parallel ratings, and a time-zone selector.](docs/assets/readme/conferences.png)](docs/assets/readme/conferences.png)
+Click a conference name to compare **acceptance rates across its five most recent editions**. In the example below, CVPR 2026 accepted 4,089 of 16,092 submissions (**25.4%**). Select a year to check its figures and open the official source, or update all five editions at once.
 
-<sub>Screenshots show the actual Chinese interface. The π₀.₅ examples use public-method excerpts from a generated report and translation, with staged discussion and notes; other examples use demo data. No personal research profile is shown. Click any image for the full resolution. Conference dates are a historical snapshot.</sub>
+[![A historical conference board with CVPR’s five-edition acceptance trend, submission and acceptance counts, official sources, deadlines, and parallel ratings.](docs/assets/readme/conferences.png)](docs/assets/readme/conferences.png)
+
+<sub>Screenshots show the actual Chinese interface. The π₀.₅ examples use public-method excerpts from a generated report and translation, with staged discussion and notes; conference acceptance rates use the project’s collected official statistics, and other examples use demo data. No personal research profile is shown. Click any image for the full resolution. Conference dates are a historical snapshot.</sub>
 
 <a id="quick-start"></a>
 ## Get started
