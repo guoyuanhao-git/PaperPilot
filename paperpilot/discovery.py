@@ -5,6 +5,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from .limits import PAPER_PDF_MAX_BYTES
 
 LOCK = threading.Lock()
 LAST_REQUEST = 0
@@ -26,7 +27,9 @@ def download(url):
     with urllib.request.urlopen(urllib.request.Request('https://arxiv.org/pdf/' + ident, headers=UA), timeout=60) as response:
         if urllib.parse.urlparse(response.url).hostname not in ('arxiv.org', 'www.arxiv.org'):
             raise ValueError('论文下载重定向到了不支持的地址')
-        data = response.read(40 * 1024 * 1024 + 1)
+        data = response.read(PAPER_PDF_MAX_BYTES + 1)
+    if len(data) > PAPER_PDF_MAX_BYTES:
+        raise ValueError(f'论文 PDF 不能超过 {PAPER_PDF_MAX_BYTES // (1024 * 1024)} MB')
     return data, ident + '.pdf', 'https://arxiv.org/abs/' + ident
 
 

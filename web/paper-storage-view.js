@@ -29,7 +29,7 @@ async function openPaperStorage(id,manual=false){
    if(canDownload)$('#restore-source-pdf').onclick=()=>guard(async()=>{dialog.close();await startJob('/api/paper-storage-restore',{id})});
    $('#restore-source-upload').onchange=async e=>{
     const input=e.target,file=input.files[0];if(!file)return;
-    if(file.size>40*1024*1024){showError(new Error('最大支持 40 MB'));return}
+    try{checkPaperPdf(file)}catch(error){showError(error);return}
     input.disabled=true;
     try{acceptPaperUpdate(await request('/api/upload',file,true,{'X-Paper-Id':id,'X-Restore-Mode':'manual','X-Filename':encodeURIComponent(file.name)}));const position=ViewContinuity.capture($('#app'));dialog.close();render(position);toast('已使用手动上传的 PDF，原有阅读成果已保留')}
     catch(e){showError(e)}finally{input.disabled=false;input.value=''}

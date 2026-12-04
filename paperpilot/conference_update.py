@@ -9,7 +9,7 @@ import json
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from . import conferences as c, conference_sources, providers, reasoning, store
+from . import conferences as c, conference_sources, conference_acceptance, providers, reasoning, store
 from .schemas import obj
 
 TEXT = {'type': 'string'}
@@ -196,13 +196,26 @@ def check_one(registry, series, config, today):
     return editions, str(value.get('summary') or '已读取官网')[:600], failures
 
 
-def run(progress):
-    c.initialize()
+def check_config():
     config = reasoning.for_task(store.settings(), 'metadata')
     config['request_timeout'] = 120
     # A bounded extraction, without user profile, memory, or paid Search/Fetch.
     config['output_tokens'] = min(providers.output_limit(config), 6000)
     config['output_tokens_auto'] = False
+    return config
+
+
+def new_deadline_year(previous, applied):
+    def dated(edition):
+        return edition.get('announcement') == 'cfp' and any(
+            edition.get(key) for key in ('abstract', 'abstractDay', 'paper', 'paperDay'))
+    latest = max((e['year'] for e in previous if dated(e)), default=0)
+    return max((e['year'] for e in applied if dated(e) and e['year'] > latest), default=None)
+
+
+def run(progress):
+    c.initialize()
+    config = check_config()
     checks = []; successes = 0
     today = datetime.now(c.TZ).date().isoformat()
     for index, registry in enumerate(c.REGISTRY):
@@ -236,6 +249,17 @@ def run(progress):
                 c.validate(catalog, c.saved()['catalog'])
                 store.save('conference_catalog', {'id':'current','catalog':catalog})
             successes += 1
+            year = new_deadline_year(series['editions'], applied)
+            if year and registry.get('domains'):
+                previous_year = year - (2 if registry['id'] in ('iccv','eccv') else 1)
+                if previous_year <= int(today[:4]):
+                    progress(f"核查 {registry['name']} {previous_year} 主会录用统计")
+                    try:
+                        stats = conference_acceptance.refresh(registry, config, today, previous_year)
+                        outcome = 'statistics'
+                    except Exception:
+                        stats, outcome = '录用统计核查失败，可在会议卡片重试', 'failed'
+                    checks.append({'id':series['id'],'year':previous_year,'outcome':outcome,'summary':stats})
             for edition in applied:
                 checks.append({'id':series['id'],'year':edition['year'],'outcome':edition['verification'],'summary':summary})
             if not editions:

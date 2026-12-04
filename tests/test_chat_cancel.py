@@ -57,6 +57,20 @@ class ChatCancellation(unittest.TestCase):
             self.assertEqual(store.get('job',job['id'])['status'],'cancelled')
             self.assertFalse(store.get('paper',paper['id'])['messages'])
 
+    def test_slow_stdin_reader_gets_complete_long_prompt_and_eof(self):
+        import hashlib
+        prompt = 'π₀.₅ 论文\n' * 12000
+        reader = ('import hashlib, sys, time; time.sleep(.35); '
+                  'print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')
+        token = cancellation.CURRENT.set(cancellation.Control())
+        try:
+            result = cancellation.run_process([sys.executable, '-c', reader],
+                                              env=None, input=prompt, timeout=5)
+        finally:
+            cancellation.CURRENT.reset(token)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), hashlib.sha256(prompt.encode()).hexdigest())
+
     def test_local_process_is_terminated(self):
         control=cancellation.Control();token=cancellation.CURRENT.set(control)
         timer=threading.Timer(.2,control.cancel);timer.start();processes=[]

@@ -1,0 +1,547 @@
+{
+  "cvpr": [
+    {
+      "year": 2022,
+      "rate": 25.3,
+      "submitted": 8161,
+      "accepted": 2064,
+      "source": "https://cvpr2022.thecvf.com/sites/default/files/CVPR2022-ChairsOpeningMessages.pdf#page=18"
+    },
+    {
+      "year": 2023,
+      "rate": 25.8,
+      "submitted": 9155,
+      "accepted": 2359,
+      "source": "https://cvpr.thecvf.com/Conferences/2023/BlogPaperSubmissions"
+    },
+    {
+      "year": 2024,
+      "rate": 23.6,
+      "submitted": 11532,
+      "accepted": 2719,
+      "source": "https://cvpr.thecvf.com/Conferences/2024/News/Oral_Papers"
+    },
+    {
+      "year": 2025,
+      "rate": 22,
+      "submitted": 13008,
+      "accepted": 2872,
+      "source": "https://cvpr.thecvf.com/Conferences/2025/News/Technical_Program"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": 16092,
+      "accepted": 4089,
+      "source": "https://cvpr.thecvf.com/Conferences/2026/News/Technical_Program"
+    }
+  ],
+  "eccv": [
+    {
+      "year": 2018,
+      "rate": null,
+      "submitted": 2439,
+      "accepted": 776,
+      "source": "https://link.springer.com/book/10.1007/978-3-030-01267-0"
+    },
+    {
+      "year": 2020,
+      "rate": null,
+      "submitted": 5025,
+      "accepted": 1360,
+      "source": "https://link.springer.com/book/10.1007/978-3-030-58555-6"
+    },
+    {
+      "year": 2022,
+      "rate": null,
+      "submitted": 5804,
+      "accepted": 1645,
+      "source": "https://link.springer.com/book/10.1007/978-3-031-20056-4"
+    },
+    {
+      "year": 2024,
+      "rate": null,
+      "submitted": 8585,
+      "accepted": 2387,
+      "source": "https://link.springer.com/book/10.1007/978-3-031-72684-2"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": 10473,
+      "accepted": 2834,
+      "source": "https://link.springer.com/book/10.1007/978-3-032-36984-0"
+    }
+  ],
+  "mm": [
+    {
+      "year": 2022,
+      "rate": 27.95,
+      "submitted": 2472,
+      "accepted": 691,
+      "source": "https://www.acmmm.org/index.html"
+    },
+    {
+      "year": 2023,
+      "rate": 29.36,
+      "submitted": 3072,
+      "accepted": 902,
+      "source": "https://www.acmmm.org/index.html"
+    },
+    {
+      "year": 2024,
+      "rate": 26.2,
+      "submitted": 4385,
+      "accepted": 1150,
+      "source": "https://www.acmmm.org/index.html"
+    },
+    {
+      "year": 2025,
+      "rate": 23.45,
+      "submitted": 5330,
+      "accepted": 1250,
+      "source": "https://www.acmmm.org/index.html"
+    },
+    {
+      "year": 2026,
+      "rate": 23.98,
+      "submitted": 7103,
+      "accepted": 1703,
+      "source": "https://www.acmmm.org/index.html"
+    }
+  ],
+  "rss": [
+    {
+      "year": 2022,
+      "rate": 31.8,
+      "submitted": 232,
+      "accepted": 74,
+      "source": "https://roboticsfoundation.org/conferences/"
+    },
+    {
+      "year": 2023,
+      "rate": 33.6,
+      "submitted": 333,
+      "accepted": 112,
+      "source": "https://roboticsfoundation.org/conferences/"
+    },
+    {
+      "year": 2024,
+      "rate": 29.5,
+      "submitted": 423,
+      "accepted": 135,
+      "source": "https://roboticsfoundation.org/conferences/",
+      "checked": "2026-12-04"
+    },
+    {
+      "year": 2025,
+      "rate": 28.4,
+      "submitted": 594,
+      "accepted": 163,
+      "source": "https://roboticsfoundation.org/conferences/",
+      "checked": "2026-12-04"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://roboticsconference.org/2026/",
+      "checked": "2026-12-04",
+      "note": "尚未核实与录用论文同口径的投稿总数。"
+    }
+  ],
+  "iccv": [
+    {
+      "year": 2017,
+      "rate": 29,
+      "submitted": 2143,
+      "accepted": 621,
+      "source": "https://iccv2023.thecvf.com/telechargements/fichiers/1696406666.iccv2023.opening.slides.pdf#page=19"
+    },
+    {
+      "year": 2019,
+      "rate": 25,
+      "submitted": 4303,
+      "accepted": 1075,
+      "source": "https://iccv2019.thecvf.com/files/opening_slides.pdf#page=12"
+    },
+    {
+      "year": 2021,
+      "rate": 26,
+      "submitted": 6152,
+      "accepted": 1612,
+      "source": "https://iccv2023.thecvf.com/telechargements/fichiers/1696406666.iccv2023.opening.slides.pdf#page=19"
+    },
+    {
+      "year": 2023,
+      "rate": 26.2,
+      "submitted": 8260,
+      "accepted": 2161,
+      "source": "https://iccv2023.thecvf.com/telechargements/fichiers/1695875157.iccv.2023.main.conference.program.guide.pdf#page=3"
+    },
+    {
+      "year": 2025,
+      "rate": 24,
+      "submitted": 11239,
+      "accepted": 2701,
+      "source": "https://media.eventhosts.cc/Conferences/ICCV2025/iccv25_main_program.pdf#page=3"
+    }
+  ],
+  "iclr": [
+    {
+      "year": 2022,
+      "rate": 32.26,
+      "submitted": 3391,
+      "accepted": 1095,
+      "source": "https://iclr.cc/media/Press/ICLR_2022_Fact_Sheet.pdf#page=3"
+    },
+    {
+      "year": 2023,
+      "rate": null,
+      "submitted": 4938,
+      "accepted": 1574,
+      "source": "https://iclr.cc/media/Press/ICLR_2023_Press_Release.pdf#page=1"
+    },
+    {
+      "year": 2024,
+      "rate": 31,
+      "submitted": 7262,
+      "accepted": 2260,
+      "source": "https://media.iclr.cc/Conferences/ICLR2024/ICLR2024-Fact_Sheet.pdf#page=2"
+    },
+    {
+      "year": 2025,
+      "rate": 32,
+      "submitted": 11603,
+      "accepted": 3704,
+      "source": "https://media.iclr.cc/Conferences/ICLR2025/ICLR2025_Fact_Sheet.pdf#page=1"
+    },
+    {
+      "year": 2026,
+      "rate": 27.4,
+      "submitted": 19525,
+      "accepted": 5355,
+      "source": "https://blog.iclr.cc/2026/03/31/a-retrospective-on-the-iclr-2026-review-process/"
+    }
+  ],
+  "icml": [
+    {
+      "year": 2022,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://icml.cc/Conferences/2022",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    },
+    {
+      "year": 2023,
+      "rate": null,
+      "submitted": 6538,
+      "accepted": null,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13593569/",
+      "checked": "2026-12-04",
+      "sourceLabel": "会议评审研究原文",
+      "note": "投稿数来自该届评审研究，录用数尚待核实。"
+    },
+    {
+      "year": 2024,
+      "rate": 27.5,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://media.icml.cc/Conferences/ICML2024/ICML2024_Fact_Sheet.pdf"
+    },
+    {
+      "year": 2025,
+      "rate": 27,
+      "submitted": null,
+      "accepted": 3260,
+      "source": "https://media.icml.cc/Conferences/ICML2025/ICML2025_Fact_Sheet.pdf"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": 24661,
+      "accepted": 6552,
+      "source": "https://media.icml.cc/Conferences/ICML2026/ICML2026_Fact_Sheet.pdf",
+      "checked": "2026-12-04"
+    }
+  ],
+  "neurips": [
+    {
+      "year": 2022,
+      "rate": null,
+      "submitted": 10411,
+      "accepted": 2672,
+      "source": "https://blog.neurips.cc/2022/11/22/getting-ready-for-neurips-3-2022-conference-highlights/",
+      "checked": "2026-12-04",
+      "submittedSource": "https://blog.neurips.cc/2023/12/09/reflections-on-the-neurips-2023-ethics-review-process/"
+    },
+    {
+      "year": 2023,
+      "rate": 26.1,
+      "submitted": 12343,
+      "accepted": 3218,
+      "source": "https://media.neurips.cc/Conferences/NeurIPS2023/NeurIPS2023-Fact_Sheet.pdf#page=2",
+      "checked": "2026-12-04"
+    },
+    {
+      "year": 2024,
+      "rate": 25.8,
+      "submitted": 15671,
+      "accepted": 4037,
+      "source": "https://media.neurips.cc/Conferences/NeurIPS2024/NeurIPS2024-Fact_Sheet.pdf#page=2",
+      "checked": "2026-12-04"
+    },
+    {
+      "year": 2025,
+      "rate": 24.52,
+      "submitted": 21575,
+      "accepted": 5290,
+      "source": "https://blog.neurips.cc/2025/09/30/reflections-on-the-2025-review-process-from-the-program-committee-chairs/"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://neurips.cc/Conferences/2026",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    }
+  ],
+  "aaai": [
+    {
+      "year": 2022,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://faculty.xjtu.edu.cn/raoyuan/zh_CN/article/272301/content/9687.htm",
+      "checked": "2026-12-04",
+      "sourceLabel": "组委会通知（公开副本）",
+      "note": "主席通知合计投稿 9,251 篇、送审 9,020 篇、录用 1,349 篇，公布的总体录用率为 15%。通知未单列主轨。"
+    },
+    {
+      "year": 2023,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://aaai-23.aaai.org/",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    },
+    {
+      "year": 2024,
+      "rate": null,
+      "submitted": null,
+      "accepted": 2332,
+      "source": "https://aaai.org/wp-content/uploads/2024/02/AAAI-24_Main_2024-02-01.pdf",
+      "checked": "2026-12-04",
+      "note": "按组委会主轨录用名单中的唯一论文编号统计，共 2,332 篇。"
+    },
+    {
+      "year": 2025,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://aaai.org/conference/aaai/aaai-25/review-process/",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    },
+    {
+      "year": 2026,
+      "rate": 17.5,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://aaai.org/wp-content/uploads/2026/01/AAAI-26-Opening-Ceremony.pdf#page=44",
+      "approximate": true
+    }
+  ],
+  "ijcai": [
+    {
+      "year": 2022,
+      "rate": 15,
+      "submitted": 4537,
+      "accepted": 679,
+      "source": "https://www.ijcai.org/proceedings/2022/preface.pdf#page=1"
+    },
+    {
+      "year": 2023,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://ijcai.org/proceedings/2023/",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    },
+    {
+      "year": 2024,
+      "rate": 14,
+      "submitted": null,
+      "accepted": 791,
+      "source": "https://2025.ijcai.org/wp-content/uploads/2024/12/IJCAI25-Sponsorship-Infographics.pdf",
+      "checked": "2026-12-04",
+      "note": "大会按 5,650 篇送审稿件公布录用率，未给出全部投稿数。"
+    },
+    {
+      "year": 2025,
+      "rate": 19.3,
+      "submitted": null,
+      "accepted": 1042,
+      "source": "https://researchoutput.csu.edu.au/en/publications/all-roads-lead-to-rome-exploring-edge-distribution-shifts-for-het/",
+      "checked": "2026-12-04",
+      "sourceLabel": "组委会通知（公开副本）",
+      "note": "主席按 5,404 篇进入评审的稿件公布录用率，分母不含初审拒稿。"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://ijcai.org/proceedings/2026/",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    }
+  ],
+  "icra": [
+    {
+      "year": 2022,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://staff.aist.go.jp/k.koide/evidence.html?id=icra2022",
+      "checked": "2026-12-04",
+      "sourceLabel": "组委会通知（公开副本）",
+      "note": "公开通知的录用数含期刊论文，无法与常规投稿数配对。"
+    },
+    {
+      "year": 2023,
+      "rate": 43.04,
+      "submitted": 3125,
+      "accepted": 1345,
+      "source": "https://staff.aist.go.jp/k.koide/evidence.html?id=icra2023",
+      "checked": "2026-12-04",
+      "sourceLabel": "组委会通知（公开副本）"
+    },
+    {
+      "year": 2024,
+      "rate": 44.7,
+      "submitted": 3937,
+      "accepted": 1760,
+      "source": "https://www.ieee-ras.org/images/AdCom_Meeting_Minutes/2024/APPROVED_AdCom_Meeting_Minutes__ICRA_2024_05172024pdf_1.pdf#page=2"
+    },
+    {
+      "year": 2025,
+      "rate": null,
+      "submitted": 4250,
+      "accepted": 1606,
+      "source": "https://2025.ieee-icra.org/announcements/",
+      "checked": "2026-12-04",
+      "note": "大会另列 503 篇期刊转入论文。"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://2026.ieee-icra.org/",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    }
+  ],
+  "iros": [
+    {
+      "year": 2022,
+      "rate": null,
+      "submitted": 2288,
+      "accepted": null,
+      "source": "https://iros2022.org/",
+      "checked": "2026-12-04",
+      "note": "大会将常规论文和 RA-L 合并公布录用数，未能拆分。"
+    },
+    {
+      "year": 2023,
+      "rate": 43.3,
+      "submitted": 2760,
+      "accepted": 1196,
+      "source": "https://staff.aist.go.jp/k.koide/evidence.html?id=iros2023",
+      "checked": "2026-12-04",
+      "sourceLabel": "组委会通知（公开副本）"
+    },
+    {
+      "year": 2024,
+      "rate": 47.5,
+      "submitted": 3344,
+      "accepted": 1587,
+      "source": "https://cckaixin.github.io/myWebsite/data/LF3PM_reviews.pdf#page=2",
+      "checked": "2026-12-04",
+      "sourceLabel": "组委会通知（公开副本）",
+      "note": "主会投稿不含 301 篇期刊转入论文。"
+    },
+    {
+      "year": 2025,
+      "rate": 46,
+      "submitted": 4306,
+      "accepted": 1991,
+      "source": "https://www.iros25.org/templates/iros2025/doc/IROS2025-Digest.pdf#page=3"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://www.ieee-ras.org/ieee-ras-events-at-iros/",
+      "checked": "2026-12-04",
+      "note": "本轮核查尚未取得可确认的主会总体统计。"
+    }
+  ],
+  "corl": [
+    {
+      "year": 2022,
+      "rate": 39,
+      "submitted": null,
+      "accepted": 197,
+      "source": "https://www.sotwe.com/hashtag/CoRL22?lang=id",
+      "checked": "2026-12-04",
+      "note": "公告给出了录用篇数和取整的录用率，未列出确切投稿数。",
+      "approximate": true,
+      "sourceLabel": "Ken Goldberg 公告（公开副本）"
+    },
+    {
+      "year": 2023,
+      "rate": null,
+      "submitted": null,
+      "accepted": 199,
+      "source": "https://www.corl2023.org/papers",
+      "checked": "2026-12-04",
+      "note": "按大会名单的 OpenReview 论文编号去重，口头报告与海报中的同一篇只计一次。确切投稿数待核实。",
+      "sourceLabel": "大会论文名单"
+    },
+    {
+      "year": 2024,
+      "rate": null,
+      "submitted": 671,
+      "accepted": null,
+      "source": "https://2024.corl.org/home",
+      "checked": "2026-12-04",
+      "note": "官网列出 671 篇投稿。会议日程列有 265 个不同题名，正式论文集收录 264 篇，尚未核实作出录用决定时的总数。"
+    },
+    {
+      "year": 2025,
+      "rate": null,
+      "submitted": null,
+      "accepted": null,
+      "source": "https://2025.corl.org/",
+      "checked": "2026-12-04",
+      "note": "组委会公布了逐篇决定，本轮未取得完整清单以核算总数。"
+    },
+    {
+      "year": 2026,
+      "rate": null,
+      "submitted": 2094,
+      "accepted": 687,
+      "source": "https://www.cs.utexas.edu/news/2026/ut-computer-science-puts-austin-center-global-robotics-corl-2026"
+    }
+  ]
+}

@@ -210,6 +210,6 @@ def download(ident):
         else:
             data, filename, source = discovery.download(url)
         with service.SAVE_LOCK:
-            documents.ingest(data, filename, source, target_id=ident, max_bytes=100 * 1024 * 1024 if cached.exists() else 40 * 1024 * 1024)
+            documents.ingest(data, filename, source, target_id=ident)
         return {'paper_id': ident}
     return service.paper_job('download', ident, work)

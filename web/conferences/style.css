@@ -36,3 +36,24 @@
 .spotlight.is-closed{background:#647569}
 .spotlight.is-closed .hero-title{color:#f0f3ed}
 .spotlight.is-closed .hero-title .year,.spotlight.is-closed .hero-subtitle,.spotlight.is-closed .spotlight-top,.spotlight.is-closed .countdown small,.spotlight.is-closed .hero-bottom,.spotlight.is-closed .hero-bottom small,.spotlight.is-closed .hero-note{color:#e0e7dc}
+
+.trend-toggle{display:inline-flex;align-items:baseline;gap:3px;padding:0;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit}
+.trend-toggle i{align-self:center;width:6px;height:6px;border-right:1px solid;border-bottom:1px solid;transform:rotate(45deg);margin:-3px 3px 0 6px;opacity:.65}
+.trend-toggle[aria-expanded=true] i{transform:rotate(225deg);margin-top:3px}
+.trend-toggle:hover{color:#386d58}.spotlight .trend-toggle:hover{color:#e2efda}
+.acceptance-trend{position:relative;border-top:1px solid var(--line);margin-top:15px;padding-top:14px;line-height:1.5;color:var(--ink)}
+.acceptance-trend h3{font-size:13px;margin:0 0 9px}.acceptance-trend p{font-size:12px;color:var(--muted);margin:0}
+.trend-plot,.trend-detail{max-width:440px}.trend-plot{position:relative;padding-bottom:20px}.trend-plot svg{display:block;width:100%;height:auto;overflow:visible}
+.trend-plot line{stroke:#59846d;stroke-width:2;fill:none}.trend-plot path{stroke:var(--line);fill:none}
+.trend-plot circle{fill:#3a7059}.trend-plot text{font:11px system-ui;fill:#365846;text-anchor:middle}.trend-plot .trend-gap{fill:var(--muted)}
+.trend-years{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr)}.trend-years>*{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font:11px system-ui;color:#667865;padding:1px 0 5px;border:0;background:transparent}
+.trend-years button[aria-pressed=true]{font-weight:700;color:#235c45}.trend-years span{color:#91998d}
+.trend-detail{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;font-size:11px;margin-top:10px;color:#667865}.trend-detail strong{color:#345c48}.trend-detail a{color:inherit;text-underline-offset:3px}
+.spotlight .acceptance-trend{background:#f7f9f3;border:0;border-radius:8px;padding:14px 18px;max-width:480px}
+.cards:has(.acceptance-trend){align-items:start}
+
+.trend-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.trend-heading h3{margin:0}
+.trend-counts,.trend-note{flex-basis:100%}.trend-counts{font-variant-numeric:tabular-nums;color:var(--ink)}
+.trend-plot:not(:has(svg)){margin-top:6px;padding-bottom:28px}.trend-years button:hover,.trend-years button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+
+.acceptance-trend .trend-feedback{margin-top:8px;white-space:pre-line}

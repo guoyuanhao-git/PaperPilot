@@ -372,6 +372,7 @@ class Core(unittest.TestCase):
             with urllib.request.urlopen(base+'/api/bootstrap') as r:
                 bootstrap = json.load(r)
             self.assertEqual(bootstrap['reading_stats'], {'today': 1, 'week': 1})
+            self.assertEqual(bootstrap['limits']['paper_pdf_bytes'], 100 * 1024 * 1024)
             self.assertEqual(len(bootstrap['jobs']), 20)
             self.assertEqual(len(bootstrap['routes']), 5)
             self.assertNotIn('discoveries', bootstrap)

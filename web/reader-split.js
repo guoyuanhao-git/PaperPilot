@@ -23,7 +23,7 @@
    handle.setAttribute('aria-valuemin',Math.round(min*100));
    handle.setAttribute('aria-valuemax',Math.round(max*100));
    handle.setAttribute('aria-valuenow',Math.round(actual*100));
-   handle.setAttribute('aria-valuetext',`报告 ${Math.round(actual*100)}%，交流 ${100-Math.round(actual*100)}%`);
+   handle.setAttribute('aria-valuetext',`正文 ${Math.round(actual*100)}%，侧栏 ${100-Math.round(actual*100)}%`);
   }
   function save(){try{localStorage.setItem(key,String(ratio))}catch{}}
   function position(value){

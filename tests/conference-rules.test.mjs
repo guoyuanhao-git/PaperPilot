@@ -16,3 +16,37 @@ test('focus follows series to new edition',()=>{const c=R.selected(series,Date.p
 test('date-only enters uncertain window then closes after all timezones',()=>{const c={entryKey:'paper',paperDay:'2027-03-01'};assert.equal(R.phase(c,Date.parse('2027-02-28T09:00Z')),'upcoming');assert.equal(R.phase(c,Date.parse('2027-03-01T12:00Z')),'uncertain');assert.equal(R.phase(c,Date.parse('2027-03-02T12:01Z')),'closed')});
 test('CoRL keeps verified 2026 over unverified placeholder 2027',()=>assert.equal(R.selected(seed.series.find(x=>x.id==='corl'),now).year,2026));
 test('all dates elapsed means no automatic hero, focus still works',()=>{const list=seed.series.map(s=>R.selected(s,Date.parse('2030-01-01')));assert.equal(R.hero(list,null,Date.parse('2030-01-01')),null);assert.equal(R.hero(list,'icra',Date.parse('2030-01-01')).id,'icra')});
+
+import {trendHTML} from '../web/conferences/acceptance.mjs';
+const annual=[2022,2023,2024,2025,2026], biennial=[2018,2020,2022,2024,2026];
+test('recent acceptance trends keep edition gaps, link points and avoid inferring missing rates', () => {
+ const row = {year:2022, submitted:100, accepted:24, rate:null, source:'https://example.org/stats'};
+ const rows = [row,{...row, year:2026}];
+ const chart = trendHTML('eccv',rows,2022,biennial);
+ assert.doesNotMatch(chart,/<line /);
+ assert.match(chart,/2022 · 24%/);
+ assert.match(chart,/按篇数计算/);
+ assert.match(trendHTML('eccv',[row,{...row,year:2024}],2024,biennial),/<line /);
+ assert.doesNotMatch(trendHTML('rss',[row],null,annual),/<svg/);
+ assert.match(trendHTML('rss',[],null,annual),/暂无已核实/);
+});
+
+test('year detail prefers exact counts and exposes discrepancies without inventing missing counts', () => {
+ const rows = [{year:2025,submitted:594,accepted:163,rate:28.4,source:'https://roboticsfoundation.org/conferences/'},
+               {year:2026,submitted:600,accepted:null,rate:null}];
+ const chart = trendHTML('rss',rows,2025,annual);
+ for (const expected of ['2025 · 27.4%', '投稿 594 篇', '录用 163 篇', '官方公布 28.4%', 'data-refresh-rates="rss"']) assert.ok(chart.includes(expected));
+ assert.equal((chart.match(/data-stat-year=/g)||[]).length,5);
+ const partial = trendHTML('rss',rows,2026,annual);
+ assert.match(partial,/2026 · 录用率待核实/);
+ assert.match(partial,/投稿 600 篇 · 录用 未核实/);
+ assert.match(trendHTML('rss',rows,2023,annual),/投稿 未核实 · 录用 未核实/);
+});
+
+test('bulk update stays available when any edition is selected', () => {
+ const historical = trendHTML('corl',[],2023,annual,false,'已读取 1 个来源 <test>');
+ assert.match(historical,/data-refresh-rates="corl">更新近五届/);
+ assert.match(historical,/aria-label="查看并更新 2023 届/);
+ assert.match(historical,/role="status">已读取 1 个来源 &lt;test&gt;/);
+ assert.match(trendHTML('corl',[],2023,annual,true),/data-refresh-rates="corl" disabled/);
+});

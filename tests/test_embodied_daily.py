@@ -22,6 +22,15 @@ class EmbodiedDaily(unittest.TestCase):
         self.scope.__exit__(None, None, None)
         self.temp.cleanup()
 
+    def test_star_invite_dismissal_persists_per_account(self):
+        self.assertFalse(feed.links()['star_invite_dismissed'])
+        feed.dismiss_star_invite()
+        feed.dismiss_star_invite()
+        with store.scope({'directory': Path(self.temp.name) / 'two'}):
+            store.init()
+            self.assertFalse(feed.links()['star_invite_dismissed'])
+        self.assertTrue(feed.links()['star_invite_dismissed'])
+
     def test_normalization_preserves_original_evidence(self):
         value = feed.normalize(self.paper)
         self.assertEqual(value['id'], '2610.12345')

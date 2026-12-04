@@ -16,10 +16,13 @@ function embodiedPanel(){
  const home=new URL(state.embodied_daily?.home||'https://ipplab.github.io/embodied-ai-daily-papers/?lang=zh');
  if(popular){home.searchParams.set('view','popular');home.searchParams.set('days',String(embodiedDays))}
  const error=embodiedError||current?.error;
+ const daily=state.embodied_daily;
+ const invitation=items.length && daily?.repository && !daily.star_invite_dismissed
+  ? `<footer class="embodied-star-invite"><span>喜欢具身日报？</span><a id="embodied-star-link" href="${esc(daily.repository)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">☆</span> 去 GitHub 点个 Star ↗</a><button type="button" id="dismiss-embodied-star" class="textbtn">不再显示</button></footer>` : '';
  return `<section class="panel"><div class="section-head"><h2 class="hotspot-section-title"><a href="${esc(home.href)}" target="_blank" rel="noopener noreferrer">具身日报 ↗</a></h2></div>
  <div class="embodied-toolbar"><div class="embodied-modes" role="group" aria-label="具身日报栏目">${[['daily','每日论文'],['popular','热门论文']].map(([mode,label])=>`<button type="button" data-embodied-mode="${mode}" aria-pressed="${embodiedMode===mode}">${label}</button>`).join('')}</div>
  <div class="row">${popular?`<select id="embodied-period" aria-label="热门论文时段">${[7,30].map(n=>`<option value="${n}" ${n===embodiedDays?'selected':''}>近 ${n} 天</option>`).join('')}</select>`:`<input id="embodied-date" type="date" aria-label="日报日期" value="${esc(day)}" max="${embodiedToday()}">`}<button id="embodied-refresh" class="textbtn" ${embodiedLoading?'disabled':''}>${embodiedLoading?'读取中…':'刷新'}</button></div></div>
- ${error?`<p class="error" role="status">${esc(error)}</p>`:''}<div class="daily-list" data-scroll-key="embodied-${popular?'popular-'+embodiedDays:esc(day)}">${items.map(p=>embodiedCard(p,current.id,popular)).join('')||(!error?`<p class="muted">${embodiedLoading?'正在读取…':popular?'该时段暂无待浏览的热门论文。':'当天暂无待浏览论文。'}</p>`:'')}</div></section>`;
+ ${error?`<p class="error" role="status">${esc(error)}</p>`:''}<div class="daily-list" data-scroll-key="embodied-${popular?'popular-'+embodiedDays:esc(day)}">${items.map(p=>embodiedCard(p,current.id,popular)).join('')||(!error?`<p class="muted">${embodiedLoading?'正在读取…':popular?'该时段暂无待浏览的热门论文。':'当天暂无待浏览论文。'}</p>`:'')}${invitation}</div></section>`;
 }
 async function refreshEmbodied(){
  const seq=++embodiedRequest,popular=embodiedMode==='popular',days=embodiedDays;
@@ -46,6 +49,17 @@ function bindEmbodied(){
  if($('#embodied-period'))$('#embodied-period').onchange=e=>{embodiedDays=Number(e.target.value);void refreshEmbodied()};
  if($('#embodied-date'))$('#embodied-date').onchange=e=>{embodiedDate=e.target.value||embodiedToday();void refreshEmbodied()};
  if($('#embodied-refresh'))$('#embodied-refresh').onclick=()=>void refreshEmbodied();
+ const star=$('#embodied-star-link');
+ if(star){
+  const dismiss=()=>guard(async()=>{
+   await request('/api/embodied-daily/dismiss-star-invite',{});
+   state.embodied_daily.star_invite_dismissed=true;
+   document.querySelector('.embodied-star-invite')?.remove();
+  });
+  star.onclick=dismiss;
+  star.onauxclick=e=>{if(e.button===1)void dismiss()};
+  $('#dismiss-embodied-star').onclick=dismiss;
+ }
 }
 async function openDailyHandoff(){
  const params=new URLSearchParams(location.search),id=params.get('daily-paper');

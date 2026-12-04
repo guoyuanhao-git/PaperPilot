@@ -6,7 +6,7 @@ from datetime import datetime, date, timedelta, timezone
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from pathlib import Path
-from . import store, conference_ratings
+from . import store, conference_ratings, conference_acceptance
 
 REGISTRY = json.loads(Path(__file__).with_name('conference_registry.json').read_text(encoding='utf-8'))
 TZ = timezone(timedelta(hours=8))
@@ -161,8 +161,13 @@ def current(refresh=False, force=False):
     except ValueError:
         focused = None
     job = active_job()
+    statistics = conference_acceptance.current()
+    current_year = datetime.now(TZ).year
     return {'catalog': cached.get('catalog'), 'focus': focused, 'error': cached.get('error', ''),
             'classifications': conference_ratings.current(),
+            'acceptance': statistics,
+            'acceptanceYears': {r['id']: conference_acceptance.recent_years(r['id'], statistics.get(r['id'], ()), current_year)
+                                for r in cached.get('catalog', {}).get('series', ())},
             'schedule': configuration(),
             'job': {k: job[k] for k in ('id','status','progress')} if job else None}
 
@@ -179,6 +184,44 @@ def start_check():
         config.update(job_id=job['id'], checked_slot=weekly_slot().isoformat())
         store.save('conference_schedule', config)
         return job
+
+
+def start_acceptance_check(series_id, year=None):
+    from . import service, conference_update
+    registry = next((r for r in REGISTRY if r['id'] == series_id), None)
+    if not registry:
+        raise ValueError('未知会议系列')
+    if year is not None and (type(year) is not int or not 2000 <= year <= datetime.now(TZ).year):
+        raise ValueError('核查年份无效')
+    def run(progress):
+        today = datetime.now(TZ).date()
+        config = conference_update.check_config()
+        name = registry['name']
+        if year is not None:
+            progress(f'核查 {name} {year} 主会录用统计')
+            return f'{name} {year} · ' + conference_acceptance.refresh(registry, config, today.isoformat(), year)
+        records = conference_acceptance.current().get(series_id, ())
+        years = conference_acceptance.recent_years(series_id, records, today.year)
+        failed = []
+        details = []
+        for index, edition in enumerate(reversed(years), 1):
+            progress(f'核查 {name} {edition}（{index}/5）')
+            try:
+                detail = conference_acceptance.refresh(registry, config, today.isoformat(), edition)
+                details.append(f'{edition} 届：{detail}')
+            except (ValueError, OSError) as exc:
+                failed.append((edition, str(exc)))
+                details.append(f'{edition} 届：核查失败，{exc}')
+        if len(failed) == len(years):
+            raise ValueError(f'{name} 五届核查均失败。{failed[0][0]} 届：{failed[0][1]}')
+        result = f'{name} · 已完成 {len(years)-len(failed)}/5 届核查'
+        if failed:
+            result += '；可点年份重试：' + '、'.join(str(y) for y, _ in failed)
+        return result + '\n' + '\n'.join(details)
+    with store.LOCK:
+        existing = next((j for j in store.all_objects('job') if j.get('kind') == 'conference_acceptance'
+                         and j.get('series_id') == series_id and j.get('year') == year and j.get('status') in ('queued','running')), None)
+        return existing or service.job('conference_acceptance', run, metadata={'series_id':series_id,'year':year})
 
 
 def weekly_slot(moment=None):

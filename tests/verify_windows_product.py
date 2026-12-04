@@ -83,6 +83,16 @@ const {chromium}=require('playwright');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>r.request().url().startsWith(process.env.TEST_URL)?r.continue():r.abort());
  try{
+  // Keep the OS clipboard untouched while checking the exact Markdown sent to it.
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
+   writeText:async value=>{window.copiedFormula=value}
+  }}));
+  async function copyFormula(button,expected){
+   await page.evaluate(()=>{window.copiedFormula=null});
+   await button.focus();await button.press('Enter');
+   await page.waitForFunction(value=>window.copiedFormula===value,expected);
+   return expected;
+  }
   await page.goto(process.env.TEST_URL,{waitUntil:'networkidle'});
   await page.locator('[data-paper]').first().click();
   for(const selector of ['.pagehead h1','.shared-paper-header .abstract-box','.shared-paper-header .source-caption']){
@@ -90,11 +100,14 @@ const {chromium}=require('playwright');
   }
   if(await page.locator('[data-reader-tab]').count()!==2)throw Error('Missing peer reading tabs');
   if(await page.locator('.shared-paper-header .source-caption').count()!==1)throw Error('Original abstract outside shared header');
+  const blockSource='$$\n'+String.raw`\frac{a}{b}`+'\n$$';
+  await copyFormula(page.locator('#reader-content-report .equation .formula-block').first(),blockSource);
   await page.locator('[data-reader-tab="translation"]').click();
   if(!await page.locator('#reader-content-translation').isVisible()||await page.locator('#reader-content-report').isVisible())throw Error('Reading contents stacked');
   if(await page.locator('.body-translation.panel, details.body-translation').count())throw Error('Translation still nested in a card');
   const marksToggle=page.getByRole('button',{name:'AI 标注',exact:true});
   const prose=page.locator('[data-translation-prose]').first();
+  await copyFormula(prose.locator('.formula-copy').first(),'$x_i$');
   const originalText=await prose.textContent();
   if(await page.locator('[data-backfill-marks="translation"]').count())throw Error('Latest translation offered an unnecessary backfill');
   const motivationMark=prose.locator('.mark-motivation');
@@ -179,12 +192,76 @@ const {chromium}=require('playwright');
   await page.locator('#save-crop').click();
   await page.locator('#crop-dialog').waitFor({state:'hidden'});
   if(Math.abs(await page.evaluate(()=>window.scrollY)-directY)>3)throw Error('Direct figure save moved reading position');
+  // Start at a paragraph with the page toolbar out of view.
+  const paragraph=page.locator('#reader-content-report .report-section p:visible').last();
+  await paragraph.evaluate(el=>el.scrollIntoView({block:'start'}));
+  await page.locator('#floating-paper-notes').click();
+  const editor=page.locator('.paper-notes #personal-notes');
+  await editor.fill('这个观察值得在下一组实验中验证。');
+  const column=page.locator('.reading-column');
+  const offset=await column.evaluate(el=>el.scrollTop);
+  if(offset<=0||await column.locator('#personal-notes').count())throw Error('Notes did not open beside the current passage');
   await page.locator('#open-paper-chat').click();
+  const chatFormula=await copyFormula(page.locator('#chatmessages .assistant .formula-copy').first(),'$x^2$');
+  await page.locator('#question').fill('草稿问题');
+  await page.locator('#open-paper-notes').click();
+  if(await editor.inputValue()!=='这个观察值得在下一组实验中验证。'||Math.abs(await column.evaluate(el=>el.scrollTop)-offset)>3)throw Error('Switching panels lost notes or position');
+  await page.locator('#close-paper-notes').click();
+  await page.locator('#floating-paper-notes').click();
+  const syntaxButton=page.getByRole('button',{name:'语法速查'});
+  const syntaxTable=page.getByRole('table',{name:'Markdown 常用写法'});
+  const beforeHelp=await editor.inputValue();
+  if(await syntaxTable.isVisible())throw Error('Syntax guide should start collapsed');
+  await syntaxButton.focus();
+  await syntaxButton.press('Enter');
+  if(await syntaxTable.locator('code').filter({hasText:'[[图 1]]'}).count()!==1)throw Error('Missing note figure syntax');
+  if(await editor.inputValue()!==beforeHelp||!await editor.isEditable())throw Error('Syntax guide interrupted editing');
+  const sourceText='## 我的判断\n\n**证据**来自 [[图 1]]。代码示例 `[[表 1]]`，缺失引用 [[表 999]]。\n\n';
+  await editor.fill(sourceText+chatFormula+'\n\n'+blockSource+'\n\n');
+  await editor.evaluate(el=>el.setSelectionRange(el.value.length,el.value.length));
+  await page.locator('#insert-note-figure').selectOption({index:1});
+  const markdownNotes=await editor.inputValue();
+  if(!markdownNotes.startsWith(sourceText)||!markdownNotes.includes('#fig-'))throw Error('Figure was not inserted at the caret');
+  await page.locator('#toggle-notes-preview').click();
+  if(await syntaxButton.isVisible()||await syntaxTable.isVisible())throw Error('Syntax guide shown in preview');
+  const notePreview=page.locator('#notes-preview');
+  if(await notePreview.locator('h3').innerText()!=='我的判断'||await notePreview.locator('strong').innerText()!=='证据'||await notePreview.locator('code').innerText()!=='[[表 1]]')throw Error('Incorrect Markdown preview');
+  if(await notePreview.locator('.katex msup').count()!==1||await notePreview.locator('.katex-display mfrac').count()!==1)throw Error('Copied formulas did not render in notes');
+  console.log('COPY_LATEX_FROM_REPORT_TRANSLATION_AND_CHAT_OK');
+  const refs=notePreview.locator('.note-figure img');
+  if(await refs.count()!==2||await notePreview.locator('.note-figure-missing').count()!==1)throw Error('Figure references not resolved correctly');
+  for(const image of await refs.all())await image.evaluate(img=>img.decode());
+  const reportImage=page.locator('#reader-content-report .figure-preview img').first();
+  if(!(await refs.last().evaluate(img=>new URL(img.src).searchParams.get('view')==='notes'))||
+     await refs.last().evaluate(img=>img.naturalWidth)!==await reportImage.evaluate(img=>img.naturalWidth))
+   throw Error('Note embed did not use reading-quality pixels');
+  if(await page.locator('#figure-viewer').isVisible())throw Error('Embedding opened a dialog');
+  await refs.last().dblclick();
+  await page.locator('#figure-viewer img').evaluate(img=>img.decode());
+  await page.keyboard.press('Escape');
+  if(Math.abs(await column.evaluate(el=>el.scrollTop)-offset)>3)throw Error('Reading position lost while viewing a cited figure');
+  const savedNotes=page.waitForResponse(r=>r.url().endsWith('/api/paper-update')&&r.request().postDataJSON()?.notes);
+  await page.locator('#save-notes').click();
+  if((await (await savedNotes).json()).notes!==await editor.inputValue())throw Error('Side notes were not persisted');
+  await page.locator('#open-paper-chat').click();
+  if(await page.locator('#question').inputValue()!=='草稿问题')throw Error('Switching panels lost the question draft');
+  console.log('SIDE_NOTES_READING_POSITION_DRAFT_AND_SAVE_OK');
   await page.locator('#open-paper-figures').click();
   await page.locator('#paper-figures-dialog').waitFor();
   await page.locator('#close-paper-figures').click();
   await page.locator('#close-paper-chat').click();
   console.log('IN_PLACE_FIGURE_PICKER_DIRECT_EDIT_AND_CHAT_LAYOUT_OK');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#open-paper-notes').click();
+  await page.locator('#toggle-notes-preview').click();
+  if(!await syntaxTable.isVisible()||(await editor.boundingBox()).height<50)throw Error('Narrow editor cannot be used beside the syntax guide');
+  await syntaxButton.click();
+  if(await syntaxTable.isVisible())throw Error('Syntax guide did not close');
+  const reportBox=await column.boundingBox(),notesBox=await editor.boundingBox();
+  if(notesBox.y<reportBox.y+reportBox.height-1||notesBox.width<240||notesBox.height<70||notesBox.x+notesBox.width>390)throw Error('Narrow layout must keep the report and note editor visible');
+  if(await editor.inputValue()!==markdownNotes)throw Error('Reopened notes missing');
+  await page.locator('#close-paper-notes').click();
+  await page.setViewportSize({width:1440,height:1000});
   const marker=page.locator('#ai-recommended'),details=page.locator('#reading-focus-details');
   const summary=details.locator('summary'),category=details.locator('#reading-category');
   const expanded=()=>details.evaluate(el=>el.open);
@@ -300,6 +377,11 @@ const {chromium}=require('playwright');
   await page.locator('#cancel-crop').click();
   if(!(await cropButton.locator('xpath=ancestor::figure').innerText()).includes('Table 4'))throw Error('Cancel changed saved label');
   console.log('CAPTION_SELECTION_RENUMBERS_WITHOUT_TRANSLATION_AND_PRESERVES_ID_OK');
+  await page.locator('#open-paper-notes').click();
+  await page.locator('#toggle-notes-preview').click();
+  if(await notePreview.locator('.note-figure').last().getAttribute('aria-label')!=='表 4')throw Error('Inserted reference did not follow renumbering');
+  await page.locator('#close-paper-notes').click();
+  console.log('MARKDOWN_NOTES_RENDER_REFERENCE_AND_RENUMBER_OK');
   await page.locator('#open-paper-figures').click();
   await page.locator('[data-remove-figure]').first().click();
   await page.locator('#cancel-storage-operation').click();
@@ -359,6 +441,10 @@ const {chromium}=require('playwright');
   await page.locator('[data-paper]').first().click();
   await page.getByText('原文已释放',{exact:true}).waitFor();
   await checkFigureViewer('translation');
+  await page.locator('#open-paper-notes').click();
+  const retained=notePreview.locator('.note-figure img').last();
+  await retained.evaluate(img=>img.decode());
+  if(!new URL(await retained.getAttribute('src'),page.url()).searchParams.has('translation'))throw Error('Released paper note failed to use the translation snapshot');
   console.log('FIGURE_VIEWER_REPORT_TRANSLATION_RELEASE_SCROLL_AND_ZOOM_OK');
   if(errors.length)throw Error(JSON.stringify(errors));
   console.log('REPORT_DELETE_CANCEL_AND_BATCH_RELEASE_OK');
@@ -395,6 +481,8 @@ def main():
                     paper.update(paper_type='research', report={**report(paper), 'mode':'detailed', 'figures':paper['figures']})
                     paper['report']['sections'][0]['paragraphs']=['静止场景也在重复计算相同动作。']
                     paper['report']['sections'][1]['annotations']=[{'quote':'Sample paragraph.', 'kind':'method', 'focus':False}]
+                    paper['report']['sections'][1]['equations']=[{'latex':r'\frac{a}{b}','meaning':'比值','implementation':''}]
+                    paper['messages']=[{'role':'assistant','content':r'参考 \(x^2\)。','model':'fixture','provider':'codex'}]
                     paper['reading_focus']='1.已有问题\n2.第二个问题'
                     paper['original_title']='π_{0.5}: Synthetic Title'
                     paper['abstract_record']={'original':r'Synthetic $\pi_{0}$ abstract.', 'translation':'用于验证共享摘要仅显示一次。pi_{0}'}
@@ -406,7 +494,7 @@ def main():
                              {'quote':'比较相邻两帧的观测差异','kind':'method','focus':False}],
                             [{'quote':'重复规划的次数减少','kind':'evidence','focus':False},
                              {'quote':'物体突然移动时，沿用旧动作可能错过纠正时机','kind':'limit','focus':True}]]},
-                        'sections':[{'page':1,'translation':'## 动作复用与反馈控制\n机器人通常按固定频率重新规划，场景静止时仍反复计算相同动作。\n\n本文提出，规划频率可以随场景变化调整。\n\n控制器比较相邻两帧的观测差异，再决定继续执行当前动作，还是重新计算。'},
+                        'sections':[{'page':1,'translation':'## 动作复用与反馈控制\n机器人通常按固定频率重新规划，场景静止时仍反复计算相同动作。\n\n本文提出，规划频率可以随场景变化调整。\n\n控制器比较相邻两帧的观测差异，再决定继续执行当前动作，还是重新计算。记为 $x_i$。'},
                             {'page':2,'translation':'在静态场景的对照实验中，重复规划的次数减少，任务完成率保持稳定。\n\n物体突然移动时，沿用旧动作可能错过纠正时机。这个条件决定了何时需要重新观测。','figures':[f['id'] for f in paper['figures']]}],
                         'figures':[{**f,'caption_zh':'Figure 1. 合成测试图注'} for f in paper['figures']]}
                     store.save('paper', paper)

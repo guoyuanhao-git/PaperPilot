@@ -10,6 +10,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import embodied_daily, conferences, workspace, model_setup
+from .limits import PAPER_PDF_MAX_BYTES
 from . import discovery, documents, providers, service, store, user_profile, assistant_memory, collections, publication, credentials, abstracts, hf_daily, title_search, library, recommendation_chat, knowledge, historical, historical_pdf, paper_identity, accounts, codex_account, style_samples, style_cache, knowledge_schedule, hf_topics, hotspot_triage, paper_storage
 
 TOKEN = secrets.token_urlsafe(32)
@@ -124,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
                     mainline = ''
                 mainline = knowledge.default_mainline(mainline)
                 return self.response({'token': TOKEN, 'accounts': accounts.public(), 'codex_setup': codex_account.setup(), 'style_samples': style_samples.public(), 'style_cache': style_cache.status(), 'settings': config, 'workspace': workspace.current(), 'embodied_daily': embodied_daily.links(), 'capabilities': providers.capabilities(config),
+                                      'limits': {'paper_pdf_bytes': PAPER_PDF_MAX_BYTES},
                                       'profile': user_profile.get(), 'memory_status': assistant_memory.status(), 'sources': {k: v for k, v in discovery.SOURCES.items() if v.get('kind') != 'news'}, 'papers': papers, 'reading_stats': library.statistics(papers),
                                       'knowledge': knowledge.current(mainline=mainline), 'historical_import': historical.latest(), 'knowledge_schedule': knowledge_schedule.status(),
                                       'reading_history': store.all_objects('reading_history'), 'analysis_jobs': service.analysis_statuses(),
@@ -142,12 +144,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.response(documents.page_bytes(ident, int(re.search(r'\d+', name)[0])), mime='image/png')
                 elif name.startswith('fig-'):
                     p = store.get('paper', ident)
-                    report_image = urllib.parse.parse_qs(parsed.query).get('report') == ['1']
-                    translation_image = urllib.parse.parse_qs(parsed.query).get('translation') == ['1']
+                    query = urllib.parse.parse_qs(parsed.query)
+                    report_image = query.get('report') == ['1']
+                    translation_image = query.get('translation') == ['1']
                     figure_list = (p.get('translation') or {}).get('figures', []) if translation_image else (p.get('report') or {}).get('figures', []) if report_image else p['figures']
                     f = next((f for f in figure_list if f['id'] + '.png' == name), None)
                     if not f:
                         raise ValueError('找不到图表')
+                    if query.get('view') == ['notes']:
+                        return self.response(documents.note_figure_bytes(ident, f), mime='image/png')
                     return self.response(documents.figure_bytes(ident, f, quality='reading' if report_image or translation_image else 'model'), mime='image/png')
                 else:
                     file = (folder / 'exports' / name) if name.startswith('report-') else (folder / name)
@@ -177,10 +182,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('X-PaperPilot-Token') != TOKEN:
                 raise PermissionError('会话已失效，请刷新页面')
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 40 * 1024 * 1024:
+            path = urllib.parse.urlparse(self.path).path
+            max_bytes = PAPER_PDF_MAX_BYTES if path == '/api/upload' else 40 * 1024 * 1024
+            if not 0 < length <= max_bytes:
+                if path == '/api/upload':
+                    raise ValueError(f'论文 PDF 不能超过 {PAPER_PDF_MAX_BYTES // (1024 * 1024)} MB')
                 raise ValueError('请求大小超出限制')
             raw = self.rfile.read(length)
-            path = urllib.parse.urlparse(self.path).path
             if path == '/api/style-samples/upload':
                 filename = urllib.parse.unquote(self.headers.get('X-Filename', 'example.pdf'))
                 items = style_samples.upload(raw, filename)
@@ -202,12 +210,16 @@ class Handler(BaseHTTPRequestHandler):
                     paper = collections.finish_import(favorite, paper['id'])
                 return self.response(paper)
             body = json.loads(raw)
+            if path == '/api/embodied-daily/dismiss-star-invite':
+                return self.response(embodied_daily.dismiss_star_invite())
             if path == '/api/workspace':
                 return self.response(workspace.save(body))
             if path == '/api/conferences/focus':
                 return self.response(conferences.focus(body.get('series_id')))
             if path == '/api/conferences/import':
                 return self.response(conferences.import_catalog(body.get('catalog')))
+            if path == '/api/conferences/acceptance/check':
+                return self.response(conferences.start_acceptance_check(body.get('series_id'), body.get('year')))
             if path == '/api/conferences/check':
                 return self.response(conferences.start_check())
             if path == '/api/conferences/schedule':

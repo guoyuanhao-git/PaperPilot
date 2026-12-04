@@ -16,7 +16,7 @@
 | Understand a paper or question an experiment | [Chinese translation and reports](#reader) · [Chat alongside a paper](#chat) · Original figures, five annotation types, and PDF export |
 | Recall how earlier work relates to my current project | [Personal knowledge graph](#graph) · A long-term field graph, separate research threads, and evidence for individual connections |
 | Organize papers, questions, and PDFs over time | [Library and research profile](#workspace) · Reading progress, notes, project timelines, and storage management |
-| Find out where I can still submit | [Conference deadlines](#calendar) · First-submission cutoffs, followed series, time zones, and official sources |
+| Find out where I can still submit | [Conference deadlines](#calendar) · First-submission cutoffs, acceptance rates for five editions, followed series, and official sources |
 
 <a id="preview"></a>
 <a id="graph"></a>
@@ -65,9 +65,18 @@ The **translation** follows the authors’ argument in order and retains figures
 <a id="chat"></a>
 ### Ask follow-up questions alongside the paper
 
-“Does saving computation make the robot more reliable?” Keep the passage in view and ask a second question: “What control experiment would test that?” The resizable chat pane supports tables and LaTeX. Stop a message sent too soon, edit it, and try again.
+Using [π₀.₅](https://arxiv.org/abs/2504.16054) as an example, read the decomposition into high-level subtasks and low-level actions, then ask: “Why not generate joint actions directly from the overall instruction?” Keep the report in view while discussing the method. The resizable chat pane supports tables and LaTeX. Stop a message sent too soon, edit it, and try again.
 
-[![A report and a follow-up conversation distinguish computational savings from success after a disturbance.](docs/assets/readme/reading.png)](docs/assets/readme/reading.png)
+[![A π₀.₅ reading report alongside a discussion of high-level and low-level inference, with equations and a comparison table.](docs/assets/readme/reading.png)](docs/assets/readme/reading.png)
+
+Switch to **思考** (notes) to record judgments, open questions, and reproduction plans alongside the report. Notes support Markdown, tables, LaTeX, and paper-figure references, with a preview before saving. Click an equation to copy its LaTeX.
+
+<details>
+<summary><strong>See the π₀.₅ translation alongside reading notes</strong></summary>
+
+[![A π₀.₅ translation next to a notes preview with reading judgments, questions to check, and an equation.](docs/assets/readme/notes.png)](docs/assets/readme/notes.png)
+
+</details>
 
 Double-click a figure to inspect it, correct a crop or caption, or add a missing figure. Export the report with equations, figures, and annotations as a PDF. Open different papers in separate tabs while up to three generation jobs run concurrently. Further jobs queue, and a running generation can be stopped.
 
@@ -76,7 +85,7 @@ Double-click a figure to inspect it, correct a crop or caption, or add a missing
 
 | Workspace | What it keeps |
 | --- | --- |
-| **Paper library** | Import PDFs, arXiv links, queued papers, or work you read earlier. Reading status tracks progress. Likes and favorites record preference. Each paper has space for your own notes. |
+| **Paper library** | Import PDFs, arXiv links, queued papers, or work you read earlier. Each PDF can be up to 100 MB and 250 pages. Reading status tracks progress. Likes and favorites record preference. Each paper has space for your own notes. |
 | **Research profile** | Record interests, projects, and up to three research threads with start and end months. Recommendations and reports use that context. For an AI-recommended paper, choose core or supplementary reading and check off questions as you resolve them. |
 | **Storage** | Release PDFs individually or in batches while retaining reports and their images. Reports can be deleted separately. Restore a paper from an available source or supply your own PDF. Regenerable high-resolution images load on demand and share a 512 MiB cache per user. |
 
@@ -86,11 +95,11 @@ Papers, notes, graphs, and settings are stored separately for each local user. O
 <a id="calendar"></a>
 ## Find the next conference you can still submit to
 
-The conference board brings the nearest open **first-submission deadline** to the top. Separate abstract and full-paper dates let you see when missing registration rules out a new submission. Follow a conference series across editions, view deadlines in your time zone, and check the official source. CCF and TH-CPL ratings are shown side by side.
+The conference board brings the nearest open **first-submission deadline** to the top. Separate abstract and full-paper dates let you see when missing registration rules out a new submission. Follow a conference series across editions, view deadlines in your time zone, and check the official source. CCF and TH-CPL ratings are shown side by side. Click a conference name to inspect main-conference acceptance rates for its five most recent editions. Check one year or update all five against official sources. Rates use submitted and accepted counts when both are available. Failed source access, insufficient evidence, or conflicts preserve earlier statistics and appear in the per-edition results.
 
 [![A historical conference board with abstract and full-paper deadlines, parallel ratings, and a time-zone selector.](docs/assets/readme/conferences.png)](docs/assets/readme/conferences.png)
 
-<sub>Screenshots show the actual Chinese interface with demo data. Click any image for the full resolution. Conference dates are a historical snapshot.</sub>
+<sub>Screenshots show the actual Chinese interface. The π₀.₅ examples use public-method excerpts from a generated report and translation, with staged discussion and notes; other examples use demo data. No personal research profile is shown. Click any image for the full resolution. Conference dates are a historical snapshot.</sub>
 
 <a id="quick-start"></a>
 ## Get started
@@ -132,7 +141,9 @@ For subsequent launches, double-click `启动 PaperPilot.cmd` in the project fol
 
 </details>
 
-Open the [local workspace](http://127.0.0.1:8765/) and create a local user. In **模型设置** (model settings), connect your signed-in Codex CLI or your own DeepSeek API key. Upload a paper with selectable text, or paste an arXiv link to start reading. [Setup and troubleshooting (Chinese)](docs/GETTING_STARTED.md) · [Windows verification](docs/WINDOWS_VALIDATION.md)
+Open the [local workspace](http://127.0.0.1:8765/) and create a local user. In **模型设置** (model settings), complete the official Codex sign-in for the current local user, or configure your own DeepSeek API key. Upload a paper with selectable text, or paste an arXiv link to start reading. [Setup and troubleshooting (Chinese)](docs/GETTING_STARTED.md) · [Windows verification](docs/WINDOWS_VALIDATION.md)
+
+The 100 MB PDF limit (100 × 1024² bytes) is a repository default shared by all accounts, covering uploads, URL downloads, and PDF restoration.
 
 The interface is in Chinese. PaperPilot stores your library locally. Generation and chat send task material to the model service you select.
 

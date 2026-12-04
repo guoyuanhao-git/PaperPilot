@@ -1,9 +1,25 @@
 import * as Rules from './logic.mjs';
+import {trendHTML} from './acceptance.mjs';
 export async function mount(root,api){
 const html=await fetch('/conferences/page.html').then(r=>r.text());if(!root.host.isConnected)return ()=>{};root.innerHTML='<link rel="stylesheet" href="/conferences/style.css">'+html;
 let classifications={directories:{},entries:{}},catalog=null,conferences=[],fetchFailed=false,activeJob=null,config={enabled:false},disposed=false;
 const $ = id => root.getElementById(id);
 const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let statistics = {}, editionYears = {}, expanded = '', activeYear;
+const pendingRates = new Map();
+const rateResults = new Map();
+const rateKey = (id, year) => id + '/' + (year || 'recent');
+function trendTitle(c, region) {
+ const key = region + '-' + c.id;
+ return `<button type="button" class="trend-toggle" data-trend="${key}" aria-expanded="${expanded===key}" title="查看近五届录用率">${esc(c.name)}<span class="year">${c.year}</span><i aria-hidden="true"></i></button>`;
+}
+function trendPanel(c, region) {
+ if (expanded !== region + '-' + c.id) return '';
+ const key = rateKey(c.id,activeYear);
+ const batchKey = rateKey(c.id,null);
+ const feedback = pendingRates.get(key) || pendingRates.get(batchKey) || rateResults.get(key);
+ return '<section class="acceptance-trend">' + trendHTML(c.id,statistics[c.id]||[],activeYear,editionYears[c.id]||[],pendingRates.has(batchKey),feedback) + '</section>';
+}
 let focusId = null, direction = '全部';
 
 function rating(c,key){return classifications.entries[c.id]?.[key]||{grade:null,page:null};}
@@ -44,13 +60,13 @@ function renderHero() {
  $('spotlight').classList.toggle('is-closed',closed(c));
  const selected=c.id===focusId,n=Rules.nextNode(c),s=status(c);
  const count=n&&n.precise?`<strong>${Rules.daysUntil(n.end)}</strong><span>天</span><small>${n.audience==='first'?'距离':n.audience==='invited'?'仅获邀作者 · ':'仅已注册作者 · '}${esc(label(c,n.key))}</small>`:`<strong class="text-state">${closed(c)?'已截止':n?'时刻待核':'日期未列'}</strong><small>${n?'官方日期 '+esc(c[n.key+'Day']||''):closed(c)?'首次投稿入口已截止':'所查官网未列投稿日期'}</small>`;
- $('spotlight').innerHTML=`<div class="spotlight-top"><span>${selected?'★ 重点关注':'◷ 最近截稿'}</span><button class="hero-control" data-focus="${c.id}" aria-pressed="${selected}">${selected?'取消关注':'☆ 关注此会议'}</button></div><div class="hero-content"><div><div class="hero-title">${esc(c.name)}<span class="year">${c.year}</span>${ratingBadges(c,true)}</div><p class="hero-subtitle">${esc(c.topics)}</p></div><div class="countdown">${count}</div></div><div class="hero-bottom"><span>${esc(label(c,'abstract'))}<b>${timeText(c,'abstract')}</b></span><span>${esc(label(c,'paper'))}<b>${timeText(c,'paper')}</b></span><a href="${esc(c.source)}" target="_blank" rel="noopener">查看官网 ↗</a></div>${closed(c)?`<div class="hero-note">${esc(Rules.nextEditionNote(c))}</div>`:c.paperAudience==='invited'?'<div class="hero-note">两阶段投稿：6 页扩展摘要 → 获邀后提交最终全文</div>':''}`;
+ $('spotlight').innerHTML=`<div class="spotlight-top"><span>${selected?'★ 重点关注':'◷ 最近截稿'}</span><button class="hero-control" data-focus="${c.id}" aria-pressed="${selected}">${selected?'取消关注':'☆ 关注此会议'}</button></div><div class="hero-content"><div><div class="hero-title">${trendTitle(c,'hero')}${ratingBadges(c,true)}</div><p class="hero-subtitle">${esc(c.topics)}</p></div><div class="countdown">${count}</div></div><div class="hero-bottom"><span>${esc(label(c,'abstract'))}<b>${timeText(c,'abstract')}</b></span><span>${esc(label(c,'paper'))}<b>${timeText(c,'paper')}</b></span><a href="${esc(c.source)}" target="_blank" rel="noopener">查看官网 ↗</a></div>${closed(c)?`<div class="hero-note">${esc(Rules.nextEditionNote(c))}</div>`:c.paperAudience==='invited'?'<div class="hero-note">两阶段投稿：6 页扩展摘要 → 获邀后提交最终全文</div>':''}${trendPanel(c,'hero')}`;
 }
 function renderCards() {
  const query=$('search').value.trim().toLowerCase();
  const list=conferences.filter(c=>(direction==='全部'||c.group===direction)&&(!query||`${c.name} ${c.topics} ${c.group} ${ratingText(c,'ccf')} ${ratingText(c,'th')} CCF-${rating(c,'ccf').grade||''}`.toLowerCase().includes(query))&&(!$('hide-past').checked||!closed(c))).sort((a,b)=>Rules.compare(a,b,focusId));
  $('count').textContent=`${list.length} / ${conferences.length}`; $('empty').hidden=!!list.length;
- const cardsHTML=list.map(c=>{const s=status(c),saved=c.id===focusId;return `<article class="card ${closed(c)?'is-closed':''} ${saved?'focused':''}" data-series="${c.id}" data-group="${esc(c.group)}"><div class="card-top"><span class="conference-icon" aria-hidden="true">${c.group==='机器人'?'⌘':c.group==='视觉与多模态'?'◈':'∿'}</span><span class="conference-name">${esc(c.name)}<span class="year">${c.year}</span></span><button class="star ${saved?'saved':''}" data-focus="${c.id}" aria-label="${saved?'取消关注':'关注'} ${esc(c.name)}" aria-pressed="${saved}" title="${saved?'取消关注':'设为唯一关注会议'}">${saved?'★':'☆'}</button></div><p class="card-subtitle">${esc(c.topics)}</p><div class="conference-tags">${ratingBadges(c)}<span class="tag direction-tag">${esc(c.group)}</span></div><div class="dates">${['abstract','paper'].map(k=>`<div class="date-row ${!c[k]&&!c[k+'Day']?'pending':''}"><span>${esc(label(c,k))}</span><b>${timeText(c,k)}</b></div>`).join('')}</div><div class="card-bottom"><span class="status ${s.cls}">● ${s.text}</span><button class="source-link" data-detail="${c.id}">历届与来源 ↗</button></div>${closed(c)?`<div class="special">${esc(Rules.nextEditionNote(c))}</div>`:c.paperAudience==='invited'?'<div class="special">两阶段投稿 · 最终全文仅限获邀作者</div>':''}${['failed','conflict'].includes(c.verification)?'<div class="special">官方信息需复核 · 已保留原日期</div>':''}</article>`}).join('');
+ const cardsHTML=list.map(c=>{const s=status(c),saved=c.id===focusId;return `<article class="card ${closed(c)?'is-closed':''} ${saved?'focused':''}" data-series="${c.id}" data-group="${esc(c.group)}"><div class="card-top"><span class="conference-icon" aria-hidden="true">${c.group==='机器人'?'⌘':c.group==='视觉与多模态'?'◈':'∿'}</span><span class="conference-name">${trendTitle(c,'card')}</span><button class="star ${saved?'saved':''}" data-focus="${c.id}" aria-label="${saved?'取消关注':'关注'} ${esc(c.name)}" aria-pressed="${saved}" title="${saved?'取消关注':'设为唯一关注会议'}">${saved?'★':'☆'}</button></div><p class="card-subtitle">${esc(c.topics)}</p><div class="conference-tags">${ratingBadges(c)}<span class="tag direction-tag">${esc(c.group)}</span></div><div class="dates">${['abstract','paper'].map(k=>`<div class="date-row ${!c[k]&&!c[k+'Day']?'pending':''}"><span>${esc(label(c,k))}</span><b>${timeText(c,k)}</b></div>`).join('')}</div><div class="card-bottom"><span class="status ${s.cls}">● ${s.text}</span><button class="source-link" data-detail="${c.id}">历届与来源 ↗</button></div>${closed(c)?`<div class="special">${esc(Rules.nextEditionNote(c))}</div>`:c.paperAudience==='invited'?'<div class="special">两阶段投稿 · 最终全文仅限获邀作者</div>':''}${['failed','conflict'].includes(c.verification)?'<div class="special">官方信息需复核 · 已保留原日期</div>':''}${trendPanel(c,'card')}</article>`}).join('');
  if($('cards').innerHTML!==cardsHTML)$('cards').innerHTML=cardsHTML;
 }
 function render(){
@@ -85,16 +101,72 @@ function updateMeta(){
  const historyHTML='<h3>最近核查记录</h3>'+catalog.updates.slice(0,5).map(x=>`<p>${esc(localDate(x.at))}<br>${esc(x.summary)}${x.checks?.length?`<br>已记录 ${x.checks.length} 项核查，失败 / 冲突 ${x.checks.filter(c=>['failed','conflict'].includes(c.outcome)).length} 项`:''}</p>${x.checks?.length?`<details><summary>查看核查详情</summary>${x.checks.map(c=>`<p>${esc(c.id.toUpperCase())} ${c.year} · ${esc(c.summary)}</p>`).join('')}</details>`:''}`).join('');
  if(lastHistoryHTML!==historyHTML){$('update-history').innerHTML=historyHTML;lastHistoryHTML=historyHTML;}
 }
-let loading=false;
-async function loadCatalog(){
- if(loading)return;loading=true;$('refresh-catalog').disabled=true;
- try{const result=await api.request('/api/conferences');if(!root.host.isConnected)return;const changed=!catalog||catalog.revision!==result.catalog?.revision||focusId!==result.focus||JSON.stringify(classifications)!==JSON.stringify(result.classifications);classifications=result.classifications||{directories:{},entries:{}};catalog=result.catalog;fetchFailed=!!result.error;focusId=result.focus;activeJob=result.job;config=result.schedule;
+let catalogRequest=null;
+function loadCatalog(fresh=false){
+ if(catalogRequest)return fresh ? catalogRequest.then(()=>loadCatalog()) : catalogRequest;
+ catalogRequest=readCatalog().finally(()=>{catalogRequest=null;});
+ return catalogRequest;
+}
+async function readCatalog(){
+ $('refresh-catalog').disabled=true;
+ try{const result=await api.request('/api/conferences');if(!root.host.isConnected)return;const statsChanged=JSON.stringify(statistics)!==JSON.stringify(result.acceptance||{});statistics=result.acceptance||{};const years=result.acceptanceYears||{};const yearsChanged=JSON.stringify(editionYears)!==JSON.stringify(years);editionYears=years;const changed=yearsChanged||statsChanged||!catalog||catalog.revision!==result.catalog?.revision||focusId!==result.focus||JSON.stringify(classifications)!==JSON.stringify(result.classifications);classifications=result.classifications||{directories:{},entries:{}};catalog=result.catalog;fetchFailed=!!result.error;focusId=result.focus;activeJob=result.job;config=result.schedule;
  if(catalog){conferences=current();if(focusId&&!conferences.some(c=>c.id===focusId))focusId=null;if(changed)render();else updateMeta();}
  else{$('spotlight').className='empty-source';$('spotlight').innerHTML='<h2>会议目录暂不可用</h2>'; }
  }catch(e){fetchFailed=true;if(catalog)updateMeta();else $('update-status').textContent=e.message;}
- finally{loading=false;$('refresh-catalog').disabled=!!activeJob;}
+ finally{$('refresh-catalog').disabled=!!activeJob;}
 }
-root.addEventListener('click',async event=>{const focus=event.target.closest('[data-focus]');if(focus){const region=focus.closest('#spotlight')?'spotlight':'cards',id=focus.dataset.focus;await setFocus(id);$(region).querySelector(`[data-focus="${id}"]`)?.focus();}const detail=event.target.closest('[data-detail]');if(detail)showDetail(detail.dataset.detail);});
+async function refreshRates(id, year) {
+ const key = rateKey(id,year);
+ if (pendingRates.has(key) || pendingRates.has(rateKey(id,null))) {render();return;}
+ pendingRates.set(key, year ? '正在核查 ' + year + ' 届…' : '正在核查近五届…');
+ rateResults.delete(key);
+ render();
+ try {
+  let job = await api.request('/api/conferences/acceptance/check', {series_id:id, year});
+  while (['queued','running'].includes(job.status)) {
+   await new Promise(resolve => setTimeout(resolve, 1800));
+   if (disposed) return;
+   job = await api.request('/api/job/' + encodeURIComponent(job.id));
+   if (!disposed && job.status === 'running' && job.progress) {
+    pendingRates.set(key,job.progress);
+    const status = root.querySelector('.trend-feedback');
+    if (status && expanded.endsWith('-'+id) && (!year || year===activeYear)) status.textContent=job.progress;
+   }
+  }
+  if (disposed) return;
+  if (job.status !== 'completed') throw Error(job.error || '录用统计核查未完成');
+  await loadCatalog(true);
+  rateResults.set(key,job.result);
+ } catch (error) {
+  if (!disposed) rateResults.set(key,error.message);
+ } finally {
+  pendingRates.delete(key);
+  if (!disposed) render();
+ }
+}
+root.addEventListener('click',async event=>{const toggle=event.target.closest('[data-trend]'), point=event.target.closest('[data-stat-year]');
+ const refreshButton=event.target.closest('[data-refresh-rates]');
+ if(refreshButton){
+  activeYear=undefined;
+  await refreshRates(refreshButton.dataset.refreshRates,null);
+  return;
+ }
+ if(point){
+  activeYear=Number(point.dataset.statYear);
+  const id=point.closest('.acceptance-trend').querySelector('[data-refresh-rates]').dataset.refreshRates;
+  const request=refreshRates(id,activeYear);
+  root.querySelector(`[data-stat-year="${activeYear}"]`)?.focus({preventScroll:true});
+  await request;
+  return;
+ }
+ if(toggle){
+  expanded=expanded===toggle.dataset.trend?'':toggle.dataset.trend;
+  activeYear=undefined;
+  renderHero();renderCards();
+  root.querySelector(`[data-trend="${toggle.dataset.trend}"]`)?.focus({preventScroll:true});
+  return;
+ }
+ const focus=event.target.closest('[data-focus]');if(focus){const region=focus.closest('#spotlight')?'spotlight':'cards',id=focus.dataset.focus;await setFocus(id);$(region).querySelector(`[data-focus="${id}"]`)?.focus();}const detail=event.target.closest('[data-detail]');if(detail)showDetail(detail.dataset.detail);});
 $('filters').addEventListener('click',event=>{const b=event.target.closest('[data-filter]');if(!b)return;direction=b.dataset.filter;root.querySelectorAll('[data-filter]').forEach(el=>{el.classList.toggle('selected',el===b);el.setAttribute('aria-pressed',el===b?'true':'false');});renderCards();});
 $('search').addEventListener('input',renderCards);$('hide-past').addEventListener('change',renderCards);$('zone').addEventListener('change',render);$('about').addEventListener('click',()=>$('about-dialog').showModal());
 root.querySelectorAll('dialog').forEach(d=>{d.querySelector('.close').addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});});

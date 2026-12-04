@@ -31,6 +31,8 @@ class Page(HTMLParser):
             self.skip = max(0, self.skip - 1)
         if tag == 'a' and self.anchor:
             self.links.append(self.anchor); self.anchor = None
+        if tag in ('td', 'th'):
+            self.parts.append(' ')
         if tag in ('p', 'div', 'tr', 'li', 'h1', 'h2', 'h3', 'section'):
             self.parts.append('\n')
 
@@ -41,7 +43,7 @@ class Page(HTMLParser):
                 self.anchor[1] += text
 
 
-def fetch_page(url, domains):
+def fetch_page(url, domains, *, statistics=False, full_pdf=False):
     # Redirect destinations are checked too; arbitrary links never become sources.
     import urllib.request
     class Redirect(urllib.request.HTTPRedirectHandler):
@@ -51,8 +53,29 @@ def fetch_page(url, domains):
             return super().redirect_request(req, fp, code, msg, headers, newurl)
     if not allowed(url, domains):
         raise ValueError('不是此会议的官方来源')
-    request = urllib.request.Request(url, headers={**discovery.UA, 'Accept': 'text/html'})
+    request = urllib.request.Request(url, headers={**discovery.UA, 'Accept': 'text/html, application/pdf' if statistics else 'text/html'})
     with urllib.request.build_opener(Redirect()).open(request, timeout=15) as response:
+        if statistics and response.headers.get_content_type() == 'application/pdf':
+            from io import BytesIO
+            from pypdf import PdfReader
+            raw = response.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                raise ValueError('官方 PDF 过大')
+            reader = PdfReader(BytesIO(raw))
+            fragment = re.fullmatch(r'page=([1-9]\d*)', urlsplit(url).fragment)
+            if full_pdf:
+                if not 0 < len(reader.pages) <= 160:
+                    raise ValueError('无法在本次核查范围内读取完整名单')
+                pages = reader.pages
+            else:
+                start = int(fragment[1]) - 1 if fragment else 0
+                if start >= len(reader.pages):
+                    raise ValueError('官方 PDF 的指定页不存在')
+                pages = reader.pages[start:start + 12]
+            texts = [page.extract_text() or '' for page in pages]
+            if full_pdf and any(not text.strip() for text in texts):
+                raise ValueError('录用名单部分页面缺少可读文字')
+            return urldefrag(response.geturl())[0] + ('#' + fragment[0] if fragment else ''), '\n'.join(texts), []
         if 'html' not in response.headers.get_content_type():
             raise ValueError('官网页面不是 HTML')
         raw = response.read(2 * 1024 * 1024 + 1)

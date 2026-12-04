@@ -196,8 +196,8 @@ def manual_restore(ident, data, filename='paper.pdf'):
         paper = store.get('paper', ident)
         if not paper.get('source_storage'):
             raise ValueError('此论文尚未释放过原文')
-        if len(data) > 40 * 1024 * 1024 or not data.startswith(b'%PDF-'):
-            raise ValueError('请提供不超过 40 MB 的 PDF 文件')
+        if len(data) > documents.PAPER_PDF_MAX_BYTES or not data.startswith(b'%PDF-'):
+            raise ValueError(f'请提供不超过 {documents.PAPER_PDF_MAX_BYTES // (1024 * 1024)} MB 的 PDF 文件')
         digest = hashlib.sha256(data).hexdigest()
         if any(p['id'] != ident and (p.get('pdf_sha256') or p['id']) == digest[:20]
                for p in store.all_objects('paper')):

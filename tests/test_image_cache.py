@@ -61,6 +61,19 @@ class ImageCache(unittest.TestCase):
             self.assertLessEqual(image.width * image.height, 4_000_000)
         self.assertEqual(image_cache.LIMIT_BYTES, 512 * 1024 * 1024)
 
+    def test_notes_reuse_reading_pixels_without_creating_a_crop(self):
+        small = documents.crop_figure(self.ident, self.figure, quality='model')
+        before = set(self.folder.iterdir())
+        transient = documents.note_figure_bytes(self.ident, self.figure)
+        self.assertEqual(before, set(self.folder.iterdir()))
+        with Image.open(io.BytesIO(transient)) as note, Image.open(small) as preview:
+            self.assertGreater(note.width, preview.width)
+        self.assertEqual(transient, documents.figure_bytes(self.ident, self.figure))
+        before = set(self.folder.iterdir())
+        with patch.object(documents, '_render_reading_crop', side_effect=AssertionError('unnecessary render')):
+            self.assertEqual(transient, documents.note_figure_bytes(self.ident, self.figure))
+        self.assertEqual(before, set(self.folder.iterdir()))
+
     def test_lru_shared_by_papers_and_excludes_source_report_and_pins(self):
         old = self.fake_crop(1, stamp=1)
         recent = self.fake_crop(2, stamp=5)

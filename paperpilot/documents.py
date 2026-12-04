@@ -14,6 +14,7 @@ import pdfplumber
 import pypdfium2 as pdfium
 
 from . import store
+from .limits import PAPER_PDF_MAX_BYTES
 
 PDF_LOCK = threading.RLock()  # PDFium is not thread safe.
 INVENTORY_VERSION = 11
@@ -144,6 +145,55 @@ def crop_path(ident, figure, paper, quality='reading'):
     return directory(ident) / ('crop-' + digest + '.png')
 
 
+def _crop_target(ident, figure, paper, quality):
+    """Resolve the shared crop path, including pinned and released snapshots."""
+    cached = figure.get('image_file', '')
+    if re.fullmatch(r'crop-[a-f0-9]{16}\.png', cached):
+        target = directory(ident) / cached
+        if target.is_file():
+            return target
+        raise ValueError('旧报告图片缺失，不能用新版原文替代')
+    bbox = figure['bbox']
+    if len(bbox) != 4 or any(not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in bbox) or bbox[0] >= bbox[2] or bbox[1] >= bbox[3]:
+        raise ValueError('裁剪区域必须为页面内的非空矩形')
+    page_no = figure['page']
+    if type(page_no) is not int or not 1 <= page_no <= paper['page_count']:
+        raise ValueError('页码超出范围')
+    target = crop_path(ident, figure, paper, quality)
+    if paper.get('pdf_released') or not (directory(ident) / 'source.pdf').is_file():
+        # Compatibility: releases made before high-resolution rendering have
+        # only the original preview crop. Never require/re-download a PDF.
+        for saved in (crop_path(ident, figure, paper), crop_path(ident, figure, paper, 'model')):
+            if saved.is_file():
+                return saved
+        raise ValueError('报告图片缺失，请先恢复原文 PDF')
+    if target.is_file():
+        os.utime(target, None)
+    return target
+
+
+def _render_reading_crop(ident, figure, output):
+    page_no, bbox = figure['page'], figure['bbox']
+    with pdfium.PdfDocument(str(directory(ident) / 'source.pdf')) as doc:
+        page = doc[page_no - 1]
+        try:
+            width, height = page.get_width(), page.get_height()
+            cw, ch = width * (bbox[2] - bbox[0]), height * (bbox[3] - bbox[1])
+            # Render the region directly; do not allocate a high-DPI
+            # full page. Bound both dimensions and decoded pixels.
+            scale = min(2400 / cw, 4096 / ch, math.sqrt(4_000_000 / (cw * ch)), 12)
+            crop = (bbox[0] * width, (1 - bbox[3]) * height,
+                    (1 - bbox[2]) * width, bbox[1] * height)
+            bitmap = page.render(scale=scale, crop=crop)
+            try:
+                with bitmap.to_pil() as image:
+                    image.save(output, format='PNG')
+            finally:
+                bitmap.close()
+        finally:
+            page.close()
+
+
 def crop_figure(ident, figure, quality='reading'):
     """Return a cache path. Consume under PDF_LOCK before calling trim()."""
     from PIL import Image
@@ -151,29 +201,10 @@ def crop_figure(ident, figure, quality='reading'):
         raise ValueError('无效图片质量')
     with PDF_LOCK:
         paper = store.get('paper', ident)
-        cached = figure.get('image_file', '')
-        if re.fullmatch(r'crop-[a-f0-9]{16}\.png', cached):
-            target = directory(ident) / cached
-            if target.is_file():
-                return target
-            raise ValueError('旧报告图片缺失，不能用新版原文替代')
-        bbox = figure['bbox']
-        if len(bbox) != 4 or any(not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in bbox) or bbox[0] >= bbox[2] or bbox[1] >= bbox[3]:
-            raise ValueError('裁剪区域必须为页面内的非空矩形')
-        page_no = figure['page']
-        if type(page_no) is not int or not 1 <= page_no <= paper['page_count']:
-            raise ValueError('页码超出范围')
-        target = crop_path(ident, figure, paper, quality)
-        if paper.get('pdf_released') or not (directory(ident) / 'source.pdf').is_file():
-            # Compatibility: releases made before high-resolution rendering have
-            # only the original preview crop. Never require/re-download a PDF.
-            for saved in (crop_path(ident, figure, paper), crop_path(ident, figure, paper, 'model')):
-                if saved.is_file():
-                    return saved
-            raise ValueError('报告图片缺失，请先恢复原文 PDF')
-        if target.exists():
-            os.utime(target, None)
+        target = _crop_target(ident, figure, paper, quality)
+        if target.is_file():
             return target
+        page_no, bbox = figure['page'], figure['bbox']
         temporary = directory(ident) / ('crop-' + uuid.uuid4().hex + '.tmp.png')
         try:
             if quality == 'model':
@@ -183,28 +214,22 @@ def crop_figure(ident, figure, quality='reading'):
                     with image.crop(tuple(round(bbox[i] * (image.width if i % 2 == 0 else image.height)) for i in range(4))) as crop:
                         crop.save(temporary)
             else:
-                with pdfium.PdfDocument(str(directory(ident) / 'source.pdf')) as doc:
-                    page = doc[page_no - 1]
-                    try:
-                        width, height = page.get_width(), page.get_height()
-                        cw, ch = width * (bbox[2] - bbox[0]), height * (bbox[3] - bbox[1])
-                        # Render the region directly; do not allocate a high-DPI
-                        # full page. Bound both dimensions and decoded pixels.
-                        scale = min(2400 / cw, 4096 / ch, math.sqrt(4_000_000 / (cw * ch)), 12)
-                        crop = (bbox[0] * width, (1 - bbox[3]) * height,
-                                (1 - bbox[2]) * width, bbox[1] * height)
-                        bitmap = page.render(scale=scale, crop=crop)
-                        try:
-                            with bitmap.to_pil() as image:
-                                image.save(temporary)
-                        finally:
-                            bitmap.close()
-                    finally:
-                        page.close()
+                _render_reading_crop(ident, figure, temporary)
             temporary.replace(target)
         finally:
             temporary.unlink(missing_ok=True)
         return target
+
+
+def note_figure_bytes(ident, figure):
+    """Share the reading cache. A note-only cache miss never creates a file."""
+    with PDF_LOCK:
+        target = _crop_target(ident, figure, store.get('paper', ident), 'reading')
+        if target.is_file():
+            return target.read_bytes()
+        with io.BytesIO() as output:
+            _render_reading_crop(ident, figure, output)
+            return output.getvalue()
 
 
 def figure_bytes(ident, figure, quality='reading'):
@@ -313,7 +338,7 @@ def extract_pdf(data):
     return pages, figures, metadata, extracted_title
 
 
-def ingest(data, filename, source_url='', is_reference=False, target_id=None, max_bytes=40 * 1024 * 1024):
+def ingest(data, filename, source_url='', is_reference=False, target_id=None, max_bytes=PAPER_PDF_MAX_BYTES):
     if len(data) > max_bytes or not data.startswith(b'%PDF-'):
         raise ValueError(f'请提供不超过 {max_bytes // (1024 * 1024)} MB 的 PDF 文件')
     pdf_hash = hashlib.sha256(data).hexdigest()[:20]

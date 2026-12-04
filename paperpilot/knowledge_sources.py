@@ -7,6 +7,7 @@ import urllib.request
 import urllib.parse
 from html.parser import HTMLParser
 from . import discovery, documents, store
+from .limits import PAPER_PDF_MAX_BYTES
 
 VERSION = 4
 
@@ -44,9 +45,9 @@ def cache_pdf(paper):
             return super().redirect_request(req, fp, code, msg, headers, newurl)
     check(url)
     with urllib.request.build_opener(Redirect()).open(urllib.request.Request(url, headers=discovery.UA), timeout=60) as response:
-        data = response.read(100 * 1024 * 1024 + 1)
-    if len(data) > 100 * 1024 * 1024 or not data.startswith(b'%PDF-'):
-        raise ValueError('原文不是有效 PDF 或超过 100 MB')
+        data = response.read(PAPER_PDF_MAX_BYTES + 1)
+    if len(data) > PAPER_PDF_MAX_BYTES or not data.startswith(b'%PDF-'):
+        raise ValueError(f'原文不是有效 PDF 或超过 {PAPER_PDF_MAX_BYTES // (1024 * 1024)} MB')
     with SAVE_LOCK:
         live = store.get('paper', paper['id'])  # Do not resurrect a deleted paper.
         target.parent.mkdir(parents=True, exist_ok=True)

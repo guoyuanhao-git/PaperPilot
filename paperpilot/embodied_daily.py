@@ -23,7 +23,19 @@ def base_url():
 
 
 def links():
-    return {'home': base_url() + '/?lang=zh'}
+    try:
+        store.get('embodied_preferences', 'star_invite_dismissed')
+        dismissed = True
+    except ValueError:
+        dismissed = False
+    return {'home': base_url() + '/?lang=zh',
+            'repository': 'https://github.com/iPPLab/embodied-ai-daily-papers',
+            'star_invite_dismissed': dismissed}
+
+
+def dismiss_star_invite():
+    store.save('embodied_preferences', {'id': 'star_invite_dismissed'})
+    return {'star_invite_dismissed': True}
 
 
 def fetch(path):

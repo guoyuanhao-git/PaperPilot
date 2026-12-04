@@ -284,6 +284,44 @@ class Translation(unittest.TestCase):
         self.assertEqual(stages,['read','body','caption'])
         self.assertEqual(result['translation_guide']['terminology'],'UNIFIED_TERM')
 
+    def test_large_pre_read_resumes_and_repairs_an_oversized_guide(self):
+        import json
+        from paperpilot.reading_checkpoint import Checkpoints
+
+        pages = [{'text': str(index) * 14000} for index in range(1, 8)]
+        config = store.settings()
+        checkpoint = Checkpoints('synthetic-large-paper')
+        expected_text = '\n\n'.join(page['text'] for page in pages)
+        seen = []
+        summary = {'overview': '全文结构', 'terminology': '术语', 'constraints': '限定'}
+
+        def model(config, system, messages, **kwargs):
+            prompt = messages[0]['content']
+            if prompt.startswith('以下是原文材料：'):
+                material = prompt.split('\n', 1)[1]
+                self.assertLessEqual(len(material), translation.GUIDE_INPUT_CHARS)
+                if seen and not resumed:
+                    raise ValueError('模拟预读中断')
+                seen.append(material)
+                value = summary
+            elif prompt.startswith('整合以下'):
+                value = {**summary, 'terminology': '术语' * 1300}
+            else:
+                self.assertTrue(prompt.startswith('将以下已生成的翻译规范压缩'))
+                value = summary
+            return {'value': value, 'usage': {}, 'model': 'fixture', 'provider': 'fixture'}
+
+        resumed = False
+        progress = []
+        with patch('paperpilot.providers.generate', side_effect=model):
+            with self.assertRaisesRegex(ValueError, '模拟预读中断'):
+                translation.translation_guide(pages, config, progress.append, checkpoint)
+            resumed = True
+            guide = translation.translation_guide(pages, config, progress.append, Checkpoints('synthetic-large-paper'))
+        self.assertEqual(''.join(seen), expected_text)
+        self.assertEqual(json.loads(guide), summary)
+        self.assertTrue(any('压缩超长规范' in stage for stage in progress))
+
     def test_translation_policy_independent_override(self):
         from paperpilot import reasoning
         config=store.settings()
